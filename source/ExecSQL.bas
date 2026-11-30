@@ -29,19 +29,19 @@ Public Sub MakeSQL()
         For i = 1 To objArea.Columns.Count
             If strSELECT = "" Then
                 strSELECT = "SELECT DISTINCT"
-                strSELECT = strSELECT & vbCrLf & "  [" & objArea(1, i).text & "]"
+                strSELECT = strSELECT & vbCrLf & "  " & objArea(1, i).text
             Else
-                strSELECT = strSELECT & vbCrLf & ", [" & objArea(1, i).text & "]"
+                strSELECT = strSELECT & vbCrLf & ", " & objArea(1, i).text
             End If
         Next
     Next
 
     'FROM句の設定
     If objSelection.Areas.Count = 1 And objSelection.Rows.Count > 1 Then
-        strFROM = Replace("FROM [{Sheet}${Range}]", "{Sheet}", objSelection.Worksheet.Name)
-        strFROM = Replace(strFROM, "{Range}", objSelection.AddressLocal(False, False, xlA1))
+        strFROM = Replace("FROM {{[Sheet]![Range]}}", "[Sheet]", objSelection.Worksheet.Name)
+        strFROM = Replace(strFROM, "[Range]", objSelection.AddressLocal(False, False, xlA1))
     Else
-        strFROM = Replace("FROM [{Sheet}$]", "{Sheet}", objSelection.Worksheet.Name)
+        strFROM = Replace("FROM {{[Sheet]}}", "[Sheet]", objSelection.Worksheet.Name)
     End If
     
     'その他の句の識別子のみ設定
@@ -232,7 +232,7 @@ End Function
 '[戻値] 参照先のRange（不正な参照の時はNothing）
 '*****************************************************************************
 Public Function ToRange(ByVal strAddress As String, ByRef objSQLCell As Range) As Range
-    If Left(strAddress, 1) = "{" And Right(strAddress, 1) = "}" Then Exit Function
+    If InStr(1, strAddress, "{") > 0 Then Exit Function
     On Error Resume Next
     Set ToRange = objSQLCell.Worksheet.Evaluate(strAddress)
 End Function
