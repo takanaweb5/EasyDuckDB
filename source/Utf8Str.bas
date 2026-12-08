@@ -37,6 +37,7 @@ End Function
 '*****************************************************************************
 Public Function StringToUTF8(ByVal text As String) As String
 On Error GoTo ErrHandle
+    StringToUTF8 = ""
     If text = "" Then Exit Function
     
     Dim size As Long
@@ -52,4 +53,6 @@ On Error GoTo ErrHandle
 ErrHandle:
     StringToUTF8 = ""
 End Function
+
+
 
