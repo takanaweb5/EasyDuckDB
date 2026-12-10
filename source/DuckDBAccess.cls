@@ -394,10 +394,10 @@ End Function
 '*****************************************************************************
 '[概要] SQL内の{{範囲}}を、範囲のデータから作成したテンポラリテーブル名（ダブルクオート付き）に置換する
 '       テンポラリテーブルは置換後に作成する（同じ名前は1回だけ作成する）
-'[引数] 置換前のSQL、SQLの入力させたセル
+'[引数] 置換前のSQL、参照を評価する基準のシート
 '[戻値] 置換後のSQL（不正な範囲の{{...}}は残す）
 '*****************************************************************************
-Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSQLCell As Range) As String
+Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Worksheet) As String
     Dim objRegExp As Object
     Dim objMatch As Object
     Dim objRng As Range
@@ -416,13 +416,13 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSQLCell As 
         For Each objMatch In objRegExp.Execute(strSQL)
             ' 例：{A1} または {Sheet1!A1:B10} や名前など
             strRef = objMatch.SubMatches(0)
-            Set objRng = ExecSQL.ToRange(strRef, objSQLCell)
+            Set objRng = ExecSQL.ToRange(strRef, objSheet)
             If objRng Is Nothing Then
                 ' シート名のみの場合　例：Sheet1 → Sheet1!A1
                 If Right(strRef, 1) = "!" Then
-                    Set objRng = ExecSQL.ToRange(strRef & "A1", objSQLCell)
+                    Set objRng = ExecSQL.ToRange(strRef & "A1", objSheet)
                 Else
-                    Set objRng = ExecSQL.ToRange(strRef & "!A1", objSQLCell)
+                    Set objRng = ExecSQL.ToRange(strRef & "!A1", objSheet)
                 End If
                 If Not objRng Is Nothing Then
                     Set objRng = objRng.Worksheet.Cells

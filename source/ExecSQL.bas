@@ -138,7 +138,7 @@ On Error GoTo ErrHandle
     Dim clsDBAccess  As New DuckDBAccess
     Dim strSQL As String
     strSQL = ReplaceCellReference(objSQLCell)
-    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell)
+    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet)
     
     If IsSelect Then
         lngRecCount = clsDBAccess.ExecuteToRange(objTopLeftCell)
@@ -217,7 +217,7 @@ On Error GoTo ErrHandle
             Case "MYSHEET"
                 ReplaceCellReference = Replace(ReplaceCellReference, objMatch, objSQLCell.Worksheet.Name)
             Case Else
-                Set objRng = ToRange(strReplace, objSQLCell)
+                Set objRng = ToRange(strReplace, objSQLCell.Worksheet)
                 If Not objRng Is Nothing Then
                     strSubSQL = ReplaceCellReference(objRng)
                     ReplaceCellReference = Replace(ReplaceCellReference, objMatch, strSubSQL)
@@ -230,13 +230,13 @@ End Function
 
 '*****************************************************************************
 '[概要] SQLのセルを基準に、数式と同じ参照構文の文字列をRangeとして取得する
-'[引数] 参照文字列（例：A1、Sheet2!A1、[Book1.xlsx]Sheet2!$H$6:$I$8、名前）、SQLの入力させたセル
+'[引数] 参照文字列（例：A1、Sheet2!A1、[Book1.xlsx]Sheet2!$H$6:$I$8、名前）、参照を評価する基準のシート
 '[戻値] 参照先のRange（不正な参照の時はNothing）
 '*****************************************************************************
-Public Function ToRange(ByVal strAddress As String, ByRef objSQLCell As Range) As Range
+Public Function ToRange(ByVal strAddress As String, ByRef objSheet As Worksheet) As Range
     If InStr(1, strAddress, "{") > 0 Then Exit Function
     On Error Resume Next
-    Set ToRange = objSQLCell.Worksheet.Evaluate(strAddress)
+    Set ToRange = objSheet.Evaluate(strAddress)
 End Function
 
 '*****************************************************************************
