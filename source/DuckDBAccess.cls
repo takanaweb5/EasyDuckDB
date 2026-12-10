@@ -274,16 +274,19 @@ ErrHandle:
 End Function
 
 '*****************************************************************************
-'[概要] 範囲のデータをTEMPテーブルに投入し、テーブル名を返す（同名のテーブルが既にあれば投入せずにその名前を返す）
-'[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）
+'[概要] 範囲のデータのうちSQLに列名が出現する列だけをTEMPテーブルに投入し、テーブル名を返す（同名のテーブルが既にあれば投入せずにその名前を返す）
+'       SQLに列名が1つも出現しない場合は全列を対象とする
+'[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）
 '[戻値] 作成（または既存）のTEMPテーブル名
 '*****************************************************************************
-Public Function CreateTempTable(ByVal strName As String, ByRef objRange As Range) As String
+Public Function CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String) As String
     Dim vData As Variant
     Dim vOne(1 To 1, 1 To 1) As Variant
     Dim strTypes() As String
+    Dim lngSrcCols() As Long
+    Dim lngSelCount As Long
+    Dim strUpperSQL As String
     Dim strCols As String
-    Dim strHead As String
     Dim strErr As String
     Dim strSQL As String
     Dim resBuf(0 To 255) As LongPtr
@@ -298,25 +301,31 @@ On Error GoTo ErrHandle
         vData = vOne
     End If
 
-    ' 列数分の型配列を確保
-    ReDim strTypes(1 To objRange.Columns.Count)
+    strUpperSQL = ToUpperAscii(strSourceSQL)
+    ReDim lngSrcCols(1 To objRange.Columns.Count)
     For lngCol = 1 To objRange.Columns.Count
-        strTypes(lngCol) = InferColumnType(vData, lngCol, Application.Min(objRange.Rows.Count, TYPE_INFER_ROWS))
-        If IsError(vData(1, lngCol)) Then
-            strHead = ""
-        Else
-            strHead = CStr(vData(1, lngCol))
+        If InStr(1, strUpperSQL, ToUpperAscii(GetColumnName(vData, lngCol)), vbBinaryCompare) > 0 Then
+            lngSelCount = lngSelCount + 1
+            lngSrcCols(lngSelCount) = lngCol
         End If
-        ' もし列名が空なら、col1, col2, ... とする
-        If strHead = "" Then
-            strHead = "col" & lngCol
-        End If
+    Next
+    If lngSelCount = 0 Then
+        For lngCol = 1 To objRange.Columns.Count
+            lngSrcCols(lngCol) = lngCol
+        Next
+        lngSelCount = objRange.Columns.Count
+    End If
+
+    ' 対象列数分の型配列を確保
+    ReDim strTypes(1 To lngSelCount)
+    For lngCol = 1 To lngSelCount
+        strTypes(lngCol) = InferColumnType(vData, lngSrcCols(lngCol), Application.Min(objRange.Rows.Count, TYPE_INFER_ROWS))
 
         ' 例："col1" TEXT, "col2" INTEGER, ...
         If strCols <> "" Then
             strCols = strCols & ", "
         End If
-        strCols = strCols & """" & strHead & """ " & strTypes(lngCol)
+        strCols = strCols & """" & GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
     Next
 
     ' テーブル作成SQLを組み立て
@@ -334,8 +343,8 @@ On Error GoTo ErrHandle
     ' Appenderを使ってデータを挿入
     If duckdb_appender_create(FConn, 0, StrPtr(StringToUTF8(strName)), app) <> DuckDBSuccess Then Call Err.Raise(513, , "Appenderの作成に失敗しました")
     For lngRow = 2 To objRange.Rows.Count
-        For lngCol = 1 To objRange.Columns.Count
-            If AppendValue(app, vData(lngRow, lngCol), strTypes(lngCol)) <> DuckDBSuccess Then Call Err.Raise(513, , UTF8ToString(duckdb_appender_error(app)))
+        For lngCol = 1 To lngSelCount
+            If AppendValue(app, vData(lngRow, lngSrcCols(lngCol)), strTypes(lngCol)) <> DuckDBSuccess Then Call Err.Raise(513, , UTF8ToString(duckdb_appender_error(app)))
         Next
         If duckdb_appender_end_row(app) <> DuckDBSuccess Then Call Err.Raise(513, , UTF8ToString(duckdb_appender_error(app)))
     Next
@@ -349,7 +358,42 @@ ErrHandle:
 End Function
 
 '*****************************************************************************
+'[概要] 範囲の見出し（1行目）から列名を取得する（空の場合は col＋列番号）
+'[引数] 範囲のデータ（2次元配列）、列番号
+'[戻値] 列名
+'*****************************************************************************
+Private Function GetColumnName(ByRef vData As Variant, ByVal lngCol As Long) As String
+    If IsError(vData(1, lngCol)) Then
+        GetColumnName = ""
+    Else
+        GetColumnName = CStr(vData(1, lngCol))
+    End If
+    ' もし列名が空なら、col1, col2, ... とする
+    If GetColumnName = "" Then
+        GetColumnName = "col" & lngCol
+    End If
+End Function
+
+'*****************************************************************************
+'[概要] 文字列のうちASCIIの小文字(a-z)だけを大文字にする（全角英字などは変換しない：DuckDBの大文字小文字の扱いに合わせる）
+'[引数] 変換する文字列
+'[戻値] 変換後の文字列
+'*****************************************************************************
+Private Function ToUpperAscii(ByVal strSource As String) As String
+    Dim i As Long, code As Long, strRet As String
+    For i = 1 To Len(strSource)
+        code = AscW(Mid(strSource, i, 1))
+        If AscW("a") <= code And code <= AscW("z") Then 
+            code = code - AscW("a") + AscW("A")
+        End If
+        strRet = strRet & ChrW(code)
+    Next
+    ToUpperAscii = strRet
+End Function
+
+'*****************************************************************************
 '[概要] SQL内の{{範囲}}を、範囲のデータから作成したテンポラリテーブル名（ダブルクオート付き）に置換する
+'       テンポラリテーブルは置換後に作成する（同じ名前は1回だけ作成する）
 '[引数] 置換前のSQL、SQLの入力させたセル
 '[戻値] 置換後のSQL（不正な範囲の{{...}}は残す）
 '*****************************************************************************
@@ -358,11 +402,15 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSQLCell As 
     Dim objMatch As Object
     Dim objRng As Range
     Dim strRef As String
-    
+    Dim strTempName As String
+
+    Dim objTempTableRanges As Object
     Set objRegExp = CreateObject("VBScript.RegExp")
+
     objRegExp.Global = True
     objRegExp.Pattern = "\{\{(.+?)\}\}"
-    
+    Set objTempTableRanges = CreateObject("Scripting.Dictionary")
+
     ReplaceTempTableRef = strSQL
     If objRegExp.Test(strSQL) Then
         For Each objMatch In objRegExp.Execute(strSQL)
@@ -376,13 +424,27 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSQLCell As 
                 Else
                     Set objRng = ExecSQL.ToRange(strRef & "!A1", objSQLCell)
                 End If
-                If Not objRng Is Nothing Then Set objRng = objRng.Worksheet.Cells
+                If Not objRng Is Nothing Then
+                    Set objRng = objRng.Worksheet.Cells
+                End If
             End If
-            If Not objRng Is Nothing Then Set objRng = TrimRange(objRng)
             If Not objRng Is Nothing Then
-                ReplaceTempTableRef = Replace(ReplaceTempTableRef, objMatch.Value, """" & _
-                    CreateTempTable(MakeTempTableName(strRef), objRng) & """")
+                Set objRng = TrimRange(objRng)
             End If
+            If Not objRng Is Nothing Then
+                strTempName = MakeTempTableName(strRef)
+                If Not objTempTableRanges.Exists(strTempName) Then
+                    Call objTempTableRanges.Add(strTempName, objRng)
+                End If
+                ReplaceTempTableRef = Replace(ReplaceTempTableRef, objMatch.Value, """" & strTempName & """")
+            End If
+        Next
+
+        Dim objTempKey As Variant
+        Dim objTempRange As Range
+        For Each objTempKey In objTempTableRanges.Keys
+            Set objTempRange = objTempTableRanges(objTempKey)
+            Call CreateTempTable(CStr(objTempKey), objTempRange, strSQL)
         Next
     End If
 End Function
@@ -444,13 +506,17 @@ Private Function MakeTempTableName(ByVal strSource As String) As String
     strSrc = strSource
     For i = 1 To Len(strSrc)
         code = AscW(Mid(strSrc, i, 1))
-        If (code >= 48 And code <= 57) Or (code >= 65 And code <= 90) Or (code >= 97 And code <= 122) Or code = 95 Or code < 0 Or code > 127 Then
+        If (AscW("0") <= code And code <= AscW("9")) Or _
+           (AscW("A") <= code And code <= AscW("Z")) Or _
+           (AscW("a") <= code And code <= AscW("z")) Or _
+           code = AscW("_") Or _
+           0 > code Or 127 < code Then
             strName = strName & Mid(strSrc, i, 1)
         Else
             strName = strName & "_"
         End If
     Next
-    MakeTempTableName = "TMP_" & strName
+    MakeTempTableName = UCase("TMP_" & strName)
 End Function
 
 '*****************************************************************************

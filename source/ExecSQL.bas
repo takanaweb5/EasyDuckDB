@@ -136,7 +136,9 @@ On Error GoTo ErrHandle
     
 '    Dim clsDBAccess  As New DBAccess
     Dim clsDBAccess  As New DuckDBAccess
-    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(ReplaceCellReference(objSQLCell), objSQLCell)
+    Dim strSQL As String
+    strSQL = ReplaceCellReference(objSQLCell)
+    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell)
     
     If IsSelect Then
         lngRecCount = clsDBAccess.ExecuteToRange(objTopLeftCell)
