@@ -3,6 +3,7 @@ Option Explicit
 Option Private Module
 
 Public Const REGKEY = "EasyDuckDB"
+Private Const TEMP_WARN_CELLS As Double = 500000
 
 '*****************************************************************************
 '[概要] 選択されたセルを元にSELECT文のひな形を作成する
@@ -99,10 +100,6 @@ End Sub
 '*****************************************************************************
 Private Sub ExecuteSQL(ByVal IsSelect As Boolean)
 On Error GoTo ErrHandle
-'    If ActiveWorkbook.path = "" Then
-'        Call MsgBox("一度も保存されていないファイルはエラーになることがあります")
-'    End If
-
     If Selection Is Nothing Then
         Exit Sub
     End If
@@ -133,15 +130,6 @@ On Error GoTo ErrHandle
         End If
     End If
     
-    'SQLを実行
-    Dim dblTime As Double
-    Dim lngRecCount As Long
-    Dim strTime As String
-    dblTime = Timer()
-    strTime = vbCrLf & vbCrLf & "実行時間：{実行時間} 秒"
-    Dim strTitle As String
-    
-'    Dim clsDBAccess  As New DBAccess
     Dim clsDBAccess  As DuckDBAccess
     
     On Error Resume Next
@@ -162,9 +150,33 @@ On Error GoTo ErrHandle
     End If
     
     On Error GoTo ErrHandle
+    
     Dim strSQL As String
+    Dim objTempTableRanges As Object
+    Dim strReplaced As String
+    Dim strWarn As String
+    Dim blnSelectOnly As Boolean
+    
     strSQL = ReplaceCellReference(objSQLCell)
-    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet)
+    Set objTempTableRanges = CreateObject("Scripting.Dictionary")
+    strReplaced = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
+    blnSelectOnly = Not CBool(GetSetting(REGKEY, "KEY", "TempCol", True))
+    If Not blnSelectOnly Then
+        strWarn = GetTempTableWarning(objTempTableRanges, strSQL)
+        If strWarn <> "" Then
+            blnSelectOnly = (MsgBox(strWarn, vbYesNo + vbExclamation, "TEMPテーブル作成の確認") = vbYes)
+        End If
+    End If
+    
+    'SQLを実行
+    Dim dblTime As Double
+    Dim lngRecCount As Long
+    Dim strTitle As String
+    Dim strTime As String
+    dblTime = Timer()
+    strTime = vbCrLf & vbCrLf & "実行時間：{実行時間} 秒"
+    Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, blnSelectOnly)
+    clsDBAccess.SQL = strReplaced
     
     If IsSelect Then
         lngRecCount = clsDBAccess.ExecuteToRange(objTopLeftCell)
@@ -322,5 +334,112 @@ Public Sub SetOption()
     'フォームを表示
     Call frmOption.Show
 End Sub
+
+'*****************************************************************************
+'[概要] 作成するテンポラリテーブルのうち、SQLに出現する列だけにすると減らせるセル数の合計が閾値以上なら確認メッセージを作成する
+'[引数] テーブル名と（範囲, 参照文字列）のDictionary、SQL
+'[戻値] 確認メッセージ（閾値未満の場合は空文字）
+'*****************************************************************************
+Private Function GetTempTableWarning(ByRef objTempTableRanges As Object, ByVal strSQL As String) As String
+    Dim objTempKey As Variant
+    Dim objRng As Range
+    Dim vItem As Variant
+    Dim vData As Variant
+    Dim lngSrcCols() As Long
+    Dim lngRows As Long, lngCols As Long, lngSel As Long
+    Dim dblReduce As Double
+    Dim strLines As String
+
+    For Each objTempKey In objTempTableRanges.Keys
+        vItem = objTempTableRanges(objTempKey)
+        Set objRng = vItem(0)
+        vData = ReadRangeValues(objRng)
+        lngRows = objRng.Rows.Count - 1
+        lngCols = objRng.Columns.Count
+        lngSel = FindSourceCols(vData, lngCols, strSQL, lngSrcCols)
+        If lngSel > 0 Then
+            dblReduce = dblReduce + CDbl(lngRows) * (lngCols - lngSel)
+            strLines = strLines & "{{" & vItem(1) & "}}：" & Format(lngRows, "#,##0") & "行 × " & lngCols & "列 → " & lngSel & "列（" & Format((lngCols - lngSel) / lngCols, "0%") & "削減）" & vbCrLf
+        Else
+            strLines = strLines & "{{" & vItem(1) & "}}：" & Format(lngRows, "#,##0") & "行 × " & lngCols & "列 → 出現列がないため全列" & vbCrLf
+        End If
+    Next
+
+    If dblReduce >= TEMP_WARN_CELLS Then
+        GetTempTableWarning = "テンポラリテーブルの作成対象は以下です。" & vbCrLf & strLines & _
+                              "合計 " & Format(dblReduce, "#,##0") & "セル減らせます。" & vbCrLf & _
+                              "対象をすべて「ＳＱＬに出現するカラムのみ」にして実行しますか？"
+    End If
+End Function
+
+'*****************************************************************************
+'[概要] 範囲の列のうち、見出し名（大文字小文字を区別しない）がSQLに出現する列の番号を配列に格納する
+'[引数] 範囲のデータ（2次元配列）、列数、SQL、列番号の格納先（出力）
+'[戻値] 出現した列数（0の場合は該当なし）
+'*****************************************************************************
+Public Function FindSourceCols(ByRef vData As Variant, ByVal lngCols As Long, ByVal strSQL As String, ByRef lngSrcCols() As Long) As Long
+    Dim lngCol As Long
+    Dim lngCount As Long
+    Dim strUpperSQL As String
+    strUpperSQL = ToUpperAscii(strSQL)
+    ReDim lngSrcCols(1 To lngCols)
+    For lngCol = 1 To lngCols
+        If InStr(1, strUpperSQL, ToUpperAscii(GetColumnName(vData, lngCol)), vbBinaryCompare) > 0 Then
+            lngCount = lngCount + 1
+            lngSrcCols(lngCount) = lngCol
+        End If
+    Next
+    FindSourceCols = lngCount
+End Function
+
+'*****************************************************************************
+'[概要] 範囲の値を2次元配列で取得する（1セルの場合も2次元配列にする）
+'[引数] 範囲
+'[戻値] 範囲の値（2次元配列）
+'*****************************************************************************
+Public Function ReadRangeValues(ByRef objRange As Range) As Variant
+    Dim vData As Variant
+    Dim vOne(1 To 1, 1 To 1) As Variant
+    vData = objRange.Value
+    If Not IsArray(vData) Then
+        vOne(1, 1) = vData
+        vData = vOne
+    End If
+    ReadRangeValues = vData
+End Function
+
+'*****************************************************************************
+'[概要] 範囲の見出し（1行目）から列名を取得する（空の場合は col＋列番号）
+'[引数] 範囲のデータ（2次元配列）、列番号
+'[戻値] 列名
+'*****************************************************************************
+Public Function GetColumnName(ByRef vData As Variant, ByVal lngCol As Long) As String
+    If IsError(vData(1, lngCol)) Then
+        GetColumnName = ""
+    Else
+        GetColumnName = CStr(vData(1, lngCol))
+    End If
+    ' もし列名が空なら、col1, col2, ... とする
+    If GetColumnName = "" Then
+        GetColumnName = "col" & lngCol
+    End If
+End Function
+
+'*****************************************************************************
+'[概要] 文字列のうちASCIIの小文字(a-z)だけを大文字にする（全角英字などは変換しない：DuckDBの大文字小文字の扱いに合わせる）
+'[引数] 変換する文字列
+'[戻値] 変換後の文字列
+'*****************************************************************************
+Private Function ToUpperAscii(ByVal strSource As String) As String
+    Dim i As Long, code As Long, strRet As String
+    For i = 1 To Len(strSource)
+        code = AscW(Mid(strSource, i, 1))
+        If AscW("a") <= code And code <= AscW("z") Then
+            code = code - AscW("a") + AscW("A")
+        End If
+        strRet = strRet & ChrW(code)
+    Next
+    ToUpperAscii = strRet
+End Function
 
 

@@ -73,9 +73,8 @@ Private Declare PtrSafe Function duckdb_append_timestamp Lib "duckdb.dll" (ByVal
 Private Declare PtrSafe Function duckdb_append_varchar Lib "duckdb.dll" (ByVal appender As LongPtr, ByVal val As LongPtr) As Long
 
 Private Const TYPE_INFER_ROWS As Long = 500
-Private Const TEMP_WARN_CELLS As Double = 500000
 
-Private hDll As LongPtr
+Private FDll As LongPtr
 Private FSQL As String
 Private FHeaders As Boolean
 Private FDB As LongPtr
@@ -101,12 +100,16 @@ End Type
 '*****************************************************************************
 Private Sub Class_Initialize()
     Dim strDll As String
-    strDll = GetSetting(REGKEY, "KEY", "DllFolder", "")
-    If strDll = "" Then
-        hDll = LoadLibrary(ThisWorkbook.path & "\duckdb.dll")
-    Else
-        hDll = LoadLibrary(strDll)
+    FDll = LoadLibrary("duckdb.dll")
+    If FDll = 0 Then
+        strDll = GetSetting(REGKEY, "KEY", "DllFolder", "")
+        If strDll = "" Then
+            FDll = LoadLibrary(ThisWorkbook.path & "\duckdb.dll")
+        Else
+            FDll = LoadLibrary(strDll)
+        End If
     End If
+    
     If OpenDB() <> DuckDBSuccess Then Call Err.Raise(513, , "DuckDBのオープンに失敗しました")
     FHeaders = True
 End Sub
@@ -118,7 +121,7 @@ End Sub
 '*****************************************************************************
 Private Sub Class_Terminate()
     Call CloseDB
-    If hDll <> 0 Then Call FreeLibrary(hDll)
+    If FDll <> 0 Then Call FreeLibrary(FDll)
 End Sub
 
 '*****************************************************************************
@@ -273,21 +276,32 @@ ErrHandle:
 End Function
 
 '*****************************************************************************
-'[概要] 範囲のデータをTEMPテーブルに投入する（同名のテーブルが既にあれば投入しない）
-'       TempCol設定がTrueなら全列、Falseなら SQLに列名が出現する列だけを対象とする（該当なしの場合は全列）
-'[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）
+'[概要] テンポラリテーブル名と範囲のDictionaryをもとに、テンポラリテーブルを順に作成する
+'[引数] テーブル名と（範囲, 参照文字列）のDictionary、SQL（列名の出現判定に使用）、True:SQLに出現する列のみ、False:全列
 '[戻値] なし
 '*****************************************************************************
-Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String)
+Public Sub CreateTempTables(ByRef objTempTableRanges As Object, ByVal strSQL As String, ByVal blnSelectOnly As Boolean)
+    Dim objTempKey As Variant
+    Dim objTempRange As Range
+    Dim vItem As Variant
+    For Each objTempKey In objTempTableRanges.Keys
+        vItem = objTempTableRanges(objTempKey)
+        Set objTempRange = vItem(0)
+        Call CreateTempTable(CStr(objTempKey), objTempRange, strSQL, blnSelectOnly)
+    Next
+End Sub
+
+'*****************************************************************************
+'[概要] 範囲のデータをTEMPテーブルに投入する
+'       blnSelectOnlyがTrueならSQLに列名が出現する列だけを対象とする（該当なしの場合は全列）
+'[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）、True:SQLに出現する列のみ、False:全列
+'[戻値] なし
+'*****************************************************************************
+Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String, ByVal blnSelectOnly As Boolean)
     Dim vData As Variant
-    Dim vOne(1 To 1, 1 To 1) As Variant
     Dim strTypes() As String
     Dim lngSrcCols() As Long
     Dim lngSelCount As Long
-    Dim blnAllCols As Boolean
-    Dim strUpperSQL As String
-    Dim strMsg As String
-    Dim lngDataRows As Long
     Dim strCols As String
     Dim strErr As String
     Dim strSQL As String
@@ -297,31 +311,11 @@ Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByV
     Dim lngRow As Long, lngCol As Long
 
 On Error GoTo ErrHandle
-    vData = objRange.Value
-    If Not IsArray(vData) Then
-        vOne(1, 1) = vData
-        vData = vOne
-    End If
+    vData = ExecSQL.ReadRangeValues(objRange)
 
-    blnAllCols = GetSetting(REGKEY, "KEY", "TempCol", True)
-    strUpperSQL = ToUpperAscii(strSourceSQL)
-    ReDim lngSrcCols(1 To objRange.Columns.Count)
-    For lngCol = 1 To objRange.Columns.Count
-        If InStr(1, strUpperSQL, ToUpperAscii(GetColumnName(vData, lngCol)), vbBinaryCompare) > 0 Then
-            lngSelCount = lngSelCount + 1
-            lngSrcCols(lngSelCount) = lngCol
-        End If
-    Next
-    If blnAllCols And lngSelCount > 0 Then
-        lngDataRows = objRange.Rows.Count - 1
-        If CDbl(lngDataRows) * (objRange.Columns.Count - lngSelCount) >= TEMP_WARN_CELLS Then
-            strMsg = "テンポラリテーブルの作成対象が " & Format(lngDataRows, "#,##0") & "行 × " & objRange.Columns.Count & "列（" & Format(lngDataRows * CDbl(objRange.Columns.Count), "#,##0") & "セル）です。" & vbCrLf & _
-                     "対象を「ＳＱＬに出現するカラムのみ」にして、" & vbCrLf & _
-                     lngSelCount & "列（" & Format(lngDataRows * CDbl(lngSelCount), "#,##0") & "セル、" & Format((objRange.Columns.Count - lngSelCount) / objRange.Columns.Count, "0%") & "削減）に減らして実行しますか？"
-            If MsgBox(strMsg, vbYesNo + vbExclamation, "TEMPテーブル作成の確認") = vbYes Then blnAllCols = False
-        End If
-    End If
-    If blnAllCols Or lngSelCount = 0 Then
+    If blnSelectOnly Then lngSelCount = ExecSQL.FindSourceCols(vData, objRange.Columns.Count, strSourceSQL, lngSrcCols)
+    If lngSelCount = 0 Then
+        ReDim lngSrcCols(1 To objRange.Columns.Count)
         For lngCol = 1 To objRange.Columns.Count
             lngSrcCols(lngCol) = lngCol
         Next
@@ -337,7 +331,7 @@ On Error GoTo ErrHandle
         If strCols <> "" Then
             strCols = strCols & ", "
         End If
-        strCols = strCols & """" & GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
+        strCols = strCols & """" & ExecSQL.GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
     Next
 
     ' テーブル作成SQLを組み立て
@@ -367,58 +361,22 @@ ErrHandle:
 End Sub
 
 '*****************************************************************************
-'[概要] 範囲の見出し（1行目）から列名を取得する（空の場合は col＋列番号）
-'[引数] 範囲のデータ（2次元配列）、列番号
-'[戻値] 列名
-'*****************************************************************************
-Private Function GetColumnName(ByRef vData As Variant, ByVal lngCol As Long) As String
-    If IsError(vData(1, lngCol)) Then
-        GetColumnName = ""
-    Else
-        GetColumnName = CStr(vData(1, lngCol))
-    End If
-    ' もし列名が空なら、col1, col2, ... とする
-    If GetColumnName = "" Then
-        GetColumnName = "col" & lngCol
-    End If
-End Function
-
-'*****************************************************************************
-'[概要] 文字列のうちASCIIの小文字(a-z)だけを大文字にする（全角英字などは変換しない：DuckDBの大文字小文字の扱いに合わせる）
-'[引数] 変換する文字列
-'[戻値] 変換後の文字列
-'*****************************************************************************
-Private Function ToUpperAscii(ByVal strSource As String) As String
-    Dim i As Long, code As Long, strRet As String
-    For i = 1 To Len(strSource)
-        code = AscW(Mid(strSource, i, 1))
-        If AscW("a") <= code And code <= AscW("z") Then
-            code = code - AscW("a") + AscW("A")
-        End If
-        strRet = strRet & ChrW(code)
-    Next
-    ToUpperAscii = strRet
-End Function
-
-'*****************************************************************************
 '[概要] SQL内の{{範囲}}を、範囲のデータから作成したテンポラリテーブル名（ダブルクオート付き）に置換する
-'       テンポラリテーブルは置換後に作成する（同じ名前は1回だけ作成する）
-'[引数] 置換前のSQL、参照を評価する基準のシート
+'       テンポラリテーブルは作成せず、テーブル名をKeyとして（範囲, 参照文字列）の配列をDictionaryに格納する（同じ名前は1回だけ格納する）
+'[引数] 置換前のSQL、参照を評価する基準のシート、テーブル名と（範囲, 参照文字列）のDictionary（出力）
 '[戻値] 置換後のSQL（不正な範囲の{{...}}は残す）
 '*****************************************************************************
-Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Worksheet) As String
+Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Worksheet, ByRef objTempTableRanges As Object) As String
     Dim objRegExp As Object
     Dim objMatch As Object
     Dim objRng As Range
     Dim strRef As String
     Dim strTempName As String
 
-    Dim objTempTableRanges As Object
     Set objRegExp = CreateObject("VBScript.RegExp")
 
     objRegExp.Global = True
     objRegExp.Pattern = "\{\{(.+?)\}\}"
-    Set objTempTableRanges = CreateObject("Scripting.Dictionary")
 
     ReplaceTempTableRef = strSQL
     If objRegExp.Test(strSQL) Then
@@ -443,17 +401,10 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Wo
             If Not objRng Is Nothing Then
                 strTempName = MakeTempTableName(strRef)
                 If Not objTempTableRanges.Exists(strTempName) Then
-                    Call objTempTableRanges.Add(strTempName, objRng)
+                    Call objTempTableRanges.Add(strTempName, Array(objRng, strRef))
                 End If
                 ReplaceTempTableRef = Replace(ReplaceTempTableRef, objMatch.Value, """" & strTempName & """")
             End If
-        Next
-
-        Dim objTempKey As Variant
-        Dim objTempRange As Range
-        For Each objTempKey In objTempTableRanges.Keys
-            Set objTempRange = objTempTableRanges(objTempKey)
-            Call CreateTempTable(CStr(objTempKey), objTempRange, strSQL)
         Next
     End If
 End Function
