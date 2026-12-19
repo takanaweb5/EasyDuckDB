@@ -2,6 +2,18 @@ Attribute VB_Name = "ExecSQL"
 Option Explicit
 Option Private Module
 
+Public Const REGKEY = "EasyDuckDB"
+
+'*****************************************************************************
+'[概要] 選択されたセルを元にSELECT文のひな形を作成する
+'[引数] なし
+'[戻値] なし
+'*****************************************************************************
+Public Sub MakeConnectStr()
+    'フォームを表示
+    Call frmOption.Show
+End Sub
+
 '*****************************************************************************
 '[概要] 選択されたセルを元にSELECT文のひな形を作成する
 '[引数] なし
@@ -23,18 +35,17 @@ Public Sub MakeSQL()
     Else
         Exit Sub
     End If
-        
+
     'SELECT句の設定
     For Each objArea In objSelection.Areas
         For i = 1 To objArea.Columns.Count
             If strSELECT = "" Then
-                strSELECT = "SELECT DISTINCT"
-                strSELECT = strSELECT & vbCrLf & "  " & objArea(1, i).text
-            Else
-                strSELECT = strSELECT & vbCrLf & ", " & objArea(1, i).text
+                strSELECT = "SELECT" & vbCrLf
             End If
+            strSELECT = strSELECT & "  " & objArea.Cells(1, i).text & "," & vbCrLf
         Next
     Next
+    strSELECT = Left(strSELECT, Len(strSELECT) - 3)
 
     'FROM句の設定
     If objSelection.Areas.Count = 1 And objSelection.Rows.Count > 1 Then
@@ -135,7 +146,25 @@ On Error GoTo ErrHandle
     Dim strTitle As String
     
 '    Dim clsDBAccess  As New DBAccess
-    Dim clsDBAccess  As New DuckDBAccess
+    Dim clsDBAccess  As DuckDBAccess
+    
+    On Error Resume Next
+    Set clsDBAccess = New DuckDBAccess
+    If Err.Number <> 0 Then
+        If Err.LastDllError = 126 Then
+            Call MsgBox( _
+                "DuckDB.dll が見つかりません。" & vbCrLf & _
+                "以下のいずれかを実施してください。" & vbCrLf & _
+                "・PATH の通ったフォルダーにコピーする" & vbCrLf & _
+                "・このファイルと同じフォルダーにコピーする" & vbCrLf & _
+                "・設定から DLL のあるフォルダーを登録する", _
+                vbCritical, _
+                "エラー" _
+            )
+            Exit Sub
+        End If
+    End If
+    
     Dim strSQL As String
     strSQL = ReplaceCellReference(objSQLCell)
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet)
@@ -207,7 +236,7 @@ On Error GoTo ErrHandle
     objRegExp.Global = True
     objRegExp.Pattern = "\{(.+?)\}"
     
-    ReplaceCellReference = DBAccess.DeleteComment(GetRangeText(objSQLCell))
+    ReplaceCellReference = GetRangeText(objSQLCell)
     If objRegExp.Test(ReplaceCellReference) Then
         For Each objMatch In objRegExp.Execute(ReplaceCellReference)
             strReplace = objMatch.SubMatches(0)
@@ -286,57 +315,4 @@ Private Function GetRangeText(ByRef objRange As Range) As String
         Next
     End If
 End Function
-
-'*****************************************************************************
-'[概要] データベース接続子を作成する
-'[引数] なし
-'[戻値] なし
-'*****************************************************************************
-Public Sub MakeConnectStr()
-    Const EXCEL = "[EXCEL 12.0;DATABASE={File}]"
-    Const ACCESS1 = "[MS ACCESS;DATABASE={File}]"
-    Const ACCESS2 = "[MS ACCESS;DATABASE={File};PWD={Password}]"
-    Const text = "[TEXT;DATABASE={Folder}].[{File}]"
-
-On Error GoTo ErrHandle
-    Dim vDBName As Variant
-    vDBName = Application.GetOpenFilename("Excel,*.xl*,Access,*.md?;*.accdb,テキスト,*.txt;*.csv,すべて,*.*")
-    If vDBName = False Then
-        Exit Sub
-    End If
-    
-    Dim strExt As String
-    Dim strFolder As String
-    Dim strFile As String
-    With CreateObject("Scripting.FileSystemObject")
-        strExt = LCase(.GetExtensionName(vDBName))
-        strFolder = .GetParentFolderName(vDBName)
-        strFile = .GetFileName(vDBName)
-    End With
-        
-    Dim strConnect  As String
-    Select Case True
-    Case Left(strExt, 2) = "xl"
-        strConnect = Replace(EXCEL, "{File}", vDBName)
-    Case Left(strExt, 2) = "md" Or strExt = "accdb"
-        Dim strPass As String
-        strPass = GetPassword(vDBName)
-        If strPass = "" Then
-            strConnect = Replace(ACCESS1, "{File}", vDBName)
-        Else
-            strConnect = Replace(ACCESS2, "{File}", vDBName)
-            strConnect = Replace(strConnect, "{Password}", strPass)
-        End If
-    Case Else
-        strConnect = Replace(text, "{Folder}", strFolder)
-        strConnect = Replace(strConnect, "{File}", strFile)
-    End Select
-    
-    Call SetClipbordText(strConnect)
-    Call MsgBox("以下のデータベース接続子をクリップボードにコピーしました。" & vbCrLf & strConnect)
-    Exit Sub
-ErrHandle:
-    'エラーメッセージを表示
-    Call MsgBox(Err.Description)
-End Sub
 

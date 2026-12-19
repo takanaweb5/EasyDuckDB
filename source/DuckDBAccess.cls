@@ -24,10 +24,6 @@ Private Const DuckDBTypeTime As Long = 14
 Private Const DuckDBTypeVarchar As Long = 17
 Private Const DuckDBTypeSqlNull As Long = 36
 
-' 必要に応じて duckdb.dll のパスを指定（空文字ならワークブックと同階層）
-Private Const DLLPATH As String = "C:\MyPC\Downloads\duckdb.dll"
-Private Const DBPATH As String = "z:\test.duckdb"
-
 Private Declare PtrSafe Function LoadLibrary Lib "kernel32" Alias "LoadLibraryA" (ByVal lpLibFileName As String) As LongPtr
 Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal hLibModule As LongPtr) As Long
 Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByRef Dest As Any, ByRef Source As Any, ByVal Length As LongPtr)
@@ -103,12 +99,14 @@ End Type
 '[戻値] なし
 '*****************************************************************************
 Private Sub Class_Initialize()
-    If DLLPATH = "" Then
+    Dim strDll As String
+    strDll = GetSetting(REGKEY, "KEY", "DllFolder", "")
+    If strDll = "" Then
         hDll = LoadLibrary(ThisWorkbook.path & "\duckdb.dll")
     Else
-        hDll = LoadLibrary(DLLPATH)
+        hDll = LoadLibrary(strDll)
     End If
-    If OpenDB(FDB, FConn) <> DuckDBSuccess Then Call Err.Raise(513, , "DuckDBのオープンに失敗しました")
+    If OpenDB() <> DuckDBSuccess Then Call Err.Raise(513, , "DuckDBのオープンに失敗しました")
     FHeaders = True
 End Sub
 
@@ -118,7 +116,7 @@ End Sub
 '[戻値] なし
 '*****************************************************************************
 Private Sub Class_Terminate()
-    Call CloseDB(FDB, FConn)
+    Call CloseDB
     If hDll <> 0 Then Call FreeLibrary(hDll)
 End Sub
 
@@ -383,7 +381,7 @@ Private Function ToUpperAscii(ByVal strSource As String) As String
     Dim i As Long, code As Long, strRet As String
     For i = 1 To Len(strSource)
         code = AscW(Mid(strSource, i, 1))
-        If AscW("a") <= code And code <= AscW("z") Then 
+        If AscW("a") <= code And code <= AscW("z") Then
             code = code - AscW("a") + AscW("A")
         End If
         strRet = strRet & ChrW(code)
@@ -698,29 +696,24 @@ End Function
 
 '*****************************************************************************
 '[概要] データベースを開いてコネクションを取得する
-'[引数] データベースハンドル、コネクションハンドル
+'[引数] なし
 '[戻値] 成功時0(DuckDBSuccess)
 '*****************************************************************************
-Private Function OpenDB(ByRef db As LongPtr, ByRef conn As LongPtr) As Long
-    Dim sPath As String, pPath As LongPtr
-    If DBPATH <> "" And DBPATH <> ":memory:" Then
-        sPath = StringToUTF8(DBPATH)
-        pPath = StrPtr(sPath)
-    End If
-    OpenDB = duckdb_open(pPath, db)
+Private Function OpenDB() As Long
+    OpenDB = duckdb_open(0, FDB)
     If OpenDB = DuckDBSuccess Then
-        OpenDB = duckdb_connect(db, conn)
+        OpenDB = duckdb_connect(FDB, FConn)
     End If
 End Function
 
 '*****************************************************************************
 '[概要] コネクションを切断してデータベースを閉じる
-'[引数] データベースハンドル、コネクションハンドル
+'[引数] なし
 '[戻値] なし
 '*****************************************************************************
-Private Sub CloseDB(ByRef db As LongPtr, ByRef conn As LongPtr)
-    If conn <> 0 Then Call duckdb_disconnect(conn)
-    If db <> 0 Then Call duckdb_close(db)
+Private Sub CloseDB()
+    If FConn <> 0 Then Call duckdb_disconnect(FConn)
+    If FDB <> 0 Then Call duckdb_close(FDB)
 End Sub
 
 '*****************************************************************************
