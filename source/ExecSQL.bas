@@ -38,7 +38,9 @@ Public Sub MakeSQL()
     strSELECT = Left(strSELECT, Len(strSELECT) - 3)
 
     'FROM‹å‚ÌÝ’è
-    If objSelection.Areas.Count = 1 And objSelection.Rows.Count > 1 Then
+    If objSelection.Areas.Count > 1 Then
+        strFROM = Replace("FROM {{[Sheet]!}}", "[Sheet]", objSelection.Worksheet.Name)
+    ElseIf objSelection.Rows.Count > 1 Then
         strFROM = Replace("FROM {{[Sheet]![Range]}}", "[Sheet]", objSelection.Worksheet.Name)
         strFROM = Replace(strFROM, "[Range]", objSelection.AddressLocal(False, False, xlA1))
     Else
@@ -46,12 +48,16 @@ Public Sub MakeSQL()
     End If
     
     '‚»‚Ì‘¼‚Ì‹å‚ÌŽ¯•ÊŽq‚Ì‚ÝÝ’è
-    strSQL = strSELECT & vbCrLf & _
-               strFROM & vbCrLf & _
-               "WHERE " & vbCrLf & _
-               "GROUP BY" & vbCrLf & _
-               "HAVING " & vbCrLf & _
-               "ORDER BY"
+    If objSelection.Areas.Count > 1 Then
+        strSQL = strSELECT & vbCrLf & strFROM
+    Else
+        strSQL = strSELECT & vbCrLf & _
+                   strFROM & vbCrLf & _
+                   "WHERE " & vbCrLf & _
+                   "GROUP BY" & vbCrLf & _
+                   "HAVING " & vbCrLf & _
+                   "ORDER BY"
+    End If
     
     Call SetClipbordText(strSQL)
     Dim strMsg As String
