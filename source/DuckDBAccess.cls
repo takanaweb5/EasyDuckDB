@@ -28,6 +28,7 @@ Private Declare PtrSafe Function LoadLibrary Lib "kernel32" Alias "LoadLibraryA"
 Private Declare PtrSafe Function FreeLibrary Lib "kernel32" (ByVal hLibModule As LongPtr) As Long
 Private Declare PtrSafe Sub CopyMemory Lib "kernel32" Alias "RtlMoveMemory" (ByRef Dest As Any, ByRef Source As Any, ByVal Length As LongPtr)
 Private Declare PtrSafe Sub duckdb_free Lib "duckdb.dll" (ByVal ptr As LongPtr)
+Private Declare PtrSafe Function duckdb_library_version Lib "duckdb.dll" () As LongPtr
 
 ' DB / 接続 / クエリ関連
 Private Declare PtrSafe Function duckdb_open Lib "duckdb.dll" (ByVal path As LongPtr, ByRef out_db As LongPtr) As Long
@@ -146,6 +147,15 @@ Public Property Let SQL(ByVal strSQL As String)
     FSQL = strSQL
 End Property
 
+
+'*****************************************************************************
+'[概要] DuckDBライブラリ（duckdb.dll）のバージョンを取得する
+'[引数] なし
+'[戻値] DuckDBのバージョン文字列（例：v1.4.4）
+'*****************************************************************************
+Public Function GetLibraryVersion() As String
+    GetLibraryVersion = UTF8ToString(duckdb_library_version())
+End Function
 
 '*****************************************************************************
 '[概要] DBAccessクラスのインターフェースにあわせるため

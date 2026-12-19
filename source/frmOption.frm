@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmOption 
    Caption         =   "ÉIÉvÉVÉáÉì"
-   ClientHeight    =   3492
+   ClientHeight    =   4500
    ClientLeft      =   48
    ClientTop       =   336
    ClientWidth     =   4980
@@ -13,6 +13,7 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
+
 Option Explicit
 
 '*****************************************************************************
@@ -47,6 +48,18 @@ Private Sub UserForm_Initialize()
     Else
         optTempCol2.Value = True
     End If
+
+    Dim clsDBAccess As DuckDBAccess
+    Dim strDuck As String
+    On Error Resume Next
+    Set clsDBAccess = New DuckDBAccess
+    strDuck = clsDBAccess.GetLibraryVersion()
+    If Err.Number <> 0 Then
+        strDuck = "ì«Ç›çûÇﬂÇ‹ÇπÇÒ"
+    End If
+    On Error GoTo 0
+
+    txtVersion.text = "EasyDuckDB" & "   Ver 1.0" & vbCrLf & "duckdb.dll" & "   " & strDuck
 End Sub
 
 '*****************************************************************************
