@@ -72,7 +72,8 @@ Private Declare PtrSafe Function duckdb_append_time Lib "duckdb.dll" (ByVal appe
 Private Declare PtrSafe Function duckdb_append_timestamp Lib "duckdb.dll" (ByVal appender As LongPtr, ByVal val As LongLong) As Long
 Private Declare PtrSafe Function duckdb_append_varchar Lib "duckdb.dll" (ByVal appender As LongPtr, ByVal val As LongPtr) As Long
 
-Private Const TYPE_INFER_ROWS As Long = 1000
+Private Const TYPE_INFER_ROWS As Long = 500
+Private Const TEMP_WARN_CELLS As Double = 500000
 
 Private hDll As LongPtr
 Private FSQL As String
@@ -272,8 +273,8 @@ ErrHandle:
 End Function
 
 '*****************************************************************************
-'[概要] 範囲のデータのうちSQLに列名が出現する列だけをTEMPテーブルに投入し、テーブル名を返す（同名のテーブルが既にあれば投入せずにその名前を返す）
-'       SQLに列名が1つも出現しない場合は全列を対象とする
+'[概要] 範囲のデータをTEMPテーブルに投入し、テーブル名を返す（同名のテーブルが既にあれば投入せずにその名前を返す）
+'       TempCol設定がTrueなら全列、Falseなら SQLに列名が出現する列だけを対象とする（該当なしの場合は全列）
 '[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）
 '[戻値] 作成（または既存）のTEMPテーブル名
 '*****************************************************************************
@@ -283,7 +284,10 @@ Public Function CreateTempTable(ByVal strName As String, ByRef objRange As Range
     Dim strTypes() As String
     Dim lngSrcCols() As Long
     Dim lngSelCount As Long
+    Dim blnAllCols As Boolean
     Dim strUpperSQL As String
+    Dim strMsg As String
+    Dim lngDataRows As Long
     Dim strCols As String
     Dim strErr As String
     Dim strSQL As String
@@ -299,6 +303,7 @@ On Error GoTo ErrHandle
         vData = vOne
     End If
 
+    blnAllCols = GetSetting(REGKEY, "KEY", "TempCol", True)
     strUpperSQL = ToUpperAscii(strSourceSQL)
     ReDim lngSrcCols(1 To objRange.Columns.Count)
     For lngCol = 1 To objRange.Columns.Count
@@ -307,7 +312,16 @@ On Error GoTo ErrHandle
             lngSrcCols(lngSelCount) = lngCol
         End If
     Next
-    If lngSelCount = 0 Then
+    If blnAllCols And lngSelCount > 0 Then
+        lngDataRows = objRange.Rows.Count - 1
+        If CDbl(lngDataRows) * (objRange.Columns.Count - lngSelCount) >= TEMP_WARN_CELLS Then
+            strMsg = "テンポラリテーブルの作成対象が " & Format(lngDataRows, "#,##0") & "行 × " & objRange.Columns.Count & "列（" & Format(lngDataRows * CDbl(objRange.Columns.Count), "#,##0") & "セル）です。" & vbCrLf & _
+                     "対象を「ＳＱＬに出現するカラムのみ」にして、" & vbCrLf & _
+                     lngSelCount & "列（" & Format(lngDataRows * CDbl(lngSelCount), "#,##0") & "セル、" & Format((objRange.Columns.Count - lngSelCount) / objRange.Columns.Count, "0%") & "削減）に減らして実行しますか？"
+            If MsgBox(strMsg, vbYesNo + vbExclamation, "TEMPテーブル作成の確認") = vbYes Then blnAllCols = False
+        End If
+    End If
+    If blnAllCols Or lngSelCount = 0 Then
         For lngCol = 1 To objRange.Columns.Count
             lngSrcCols(lngCol) = lngCol
         Next

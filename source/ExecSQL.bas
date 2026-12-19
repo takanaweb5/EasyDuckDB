@@ -165,6 +165,7 @@ On Error GoTo ErrHandle
         End If
     End If
     
+    On Error GoTo ErrHandle
     Dim strSQL As String
     strSQL = ReplaceCellReference(objSQLCell)
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet)
