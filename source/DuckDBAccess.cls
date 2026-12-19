@@ -383,6 +383,7 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Wo
     Dim strRef As String
     Dim strTempName As String
 
+    Set objTempTableRanges = CreateObject("Scripting.Dictionary")
     Set objRegExp = CreateObject("VBScript.RegExp")
 
     objRegExp.Global = True

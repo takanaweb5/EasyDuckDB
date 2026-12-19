@@ -151,33 +151,27 @@ On Error GoTo ErrHandle
     
     On Error GoTo ErrHandle
     
-    Dim strSQL As String
-    Dim objTempTableRanges As Object
-    Dim strReplaced As String
-    Dim strWarn As String
-    Dim blnSelectOnly As Boolean
-    
-    strSQL = ReplaceCellReference(objSQLCell)
-    Set objTempTableRanges = CreateObject("Scripting.Dictionary")
-    strReplaced = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
-    blnSelectOnly = Not CBool(GetSetting(REGKEY, "KEY", "TempCol", True))
-    If Not blnSelectOnly Then
-        strWarn = GetTempTableWarning(objTempTableRanges, strSQL)
-        If strWarn <> "" Then
-            blnSelectOnly = (MsgBox(strWarn, vbYesNo + vbExclamation, "TEMPテーブル作成の確認") = vbYes)
-        End If
-    End If
-    
     'SQLを実行
     Dim dblTime As Double
     Dim lngRecCount As Long
     Dim strTitle As String
     Dim strTime As String
-    dblTime = Timer()
+
+    dblTime = Timer() '計測開始（エラー時の実行時間表示用）
     strTime = vbCrLf & vbCrLf & "実行時間：{実行時間} 秒"
+
+    Dim objTempTableRanges As Object
+    Dim strSQL As String
+    Dim strReplaced As String
+    Dim blnSelectOnly As Boolean
+    strSQL = ReplaceCellReference(objSQLCell)
+    strReplaced = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
+    blnSelectOnly = DecideSelectOnly(objTempTableRanges, strSQL, True)
+
+    dblTime = Timer() '計測開始（確認ダイアログの待ち時間除外）
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, blnSelectOnly)
     clsDBAccess.SQL = strReplaced
-    
+
     If IsSelect Then
         lngRecCount = clsDBAccess.ExecuteToRange(objTopLeftCell)
         strTitle = "レコード件数は "
@@ -185,7 +179,7 @@ On Error GoTo ErrHandle
         lngRecCount = clsDBAccess.Execute()
         strTitle = "更新件数は "
     End If
-    
+
     Call MsgBox(strTitle & lngRecCount & " 件です" & Replace(strTime, "{実行時間}", Int(Timer() - dblTime)))
     Exit Sub
 ErrHandle:
@@ -334,6 +328,25 @@ Public Sub SetOption()
     'フォームを表示
     Call frmOption.Show
 End Sub
+
+'*****************************************************************************
+'[概要] SQLに出現する列だけにするかを返す（確認を表示する場合は、その結果で決める）
+'[引数] テーブル名と範囲のDictionary、SQL、確認を表示するかどうか
+'[戻値] True:SQLに出現する列のみ、False:全列
+'*****************************************************************************
+Public Function DecideSelectOnly(ByRef objTempTableRanges As Object, ByVal strSQL As String, ByVal blnConfirm As Boolean) As Boolean
+    Dim blnSelectOnly As Boolean
+    Dim strWarn As String
+
+    blnSelectOnly = Not CBool(GetSetting(REGKEY, "KEY", "TempCol", True))
+    If blnConfirm And Not blnSelectOnly Then
+        strWarn = GetTempTableWarning(objTempTableRanges, strSQL)
+        If strWarn <> "" Then
+            blnSelectOnly = (MsgBox(strWarn, vbYesNo + vbExclamation, "TEMPテーブル作成の確認") = vbYes)
+        End If
+    End If
+    DecideSelectOnly = blnSelectOnly
+End Function
 
 '*****************************************************************************
 '[概要] 作成するテンポラリテーブルのうち、SQLに出現する列だけにすると減らせるセル数の合計が閾値以上なら確認メッセージを作成する
