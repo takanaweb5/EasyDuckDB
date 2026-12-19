@@ -273,12 +273,12 @@ ErrHandle:
 End Function
 
 '*****************************************************************************
-'[概要] 範囲のデータをTEMPテーブルに投入し、テーブル名を返す（同名のテーブルが既にあれば投入せずにその名前を返す）
+'[概要] 範囲のデータをTEMPテーブルに投入する（同名のテーブルが既にあれば投入しない）
 '       TempCol設定がTrueなら全列、Falseなら SQLに列名が出現する列だけを対象とする（該当なしの場合は全列）
 '[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）
-'[戻値] 作成（または既存）のTEMPテーブル名
+'[戻値] なし
 '*****************************************************************************
-Public Function CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String) As String
+Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String)
     Dim vData As Variant
     Dim vOne(1 To 1, 1 To 1) As Variant
     Dim strTypes() As String
@@ -346,9 +346,7 @@ On Error GoTo ErrHandle
     If duckdb_query(FConn, StrPtr(StringToUTF8(strSQL)), res) <> DuckDBSuccess Then
         strErr = UTF8ToString(duckdb_result_error(res))
         Call duckdb_destroy_result(res)
-        If InStr(strErr, strName) = 0 Or InStr(strErr, "already exists") = 0 Then Call Err.Raise(513, , strErr)
-        CreateTempTable = strName
-        Exit Function
+        Call Err.Raise(513, , strErr)
     End If
     Call duckdb_destroy_result(res)
 
@@ -362,12 +360,11 @@ On Error GoTo ErrHandle
     Next
     If duckdb_appender_flush(app) <> DuckDBSuccess Then Call Err.Raise(513, , UTF8ToString(duckdb_appender_error(app)))
     Call duckdb_appender_destroy(app)
-    CreateTempTable = strName
-    Exit Function
+    Exit Sub
 ErrHandle:
     If app <> 0 Then Call duckdb_appender_destroy(app)
     Call Err.Raise(Err.Number, Err.Source, Err.Description)
-End Function
+End Sub
 
 '*****************************************************************************
 '[概要] 範囲の見出し（1行目）から列名を取得する（空の場合は col＋列番号）
