@@ -9,16 +9,6 @@ Public Const REGKEY = "EasyDuckDB"
 '[引数] なし
 '[戻値] なし
 '*****************************************************************************
-Public Sub MakeConnectStr()
-    'フォームを表示
-    Call frmOption.Show
-End Sub
-
-'*****************************************************************************
-'[概要] 選択されたセルを元にSELECT文のひな形を作成する
-'[引数] なし
-'[戻値] なし
-'*****************************************************************************
 Public Sub MakeSQL()
     Dim objSelection As Range
     Dim objArea   As Range
@@ -316,4 +306,15 @@ Private Function GetRangeText(ByRef objRange As Range) As String
         Next
     End If
 End Function
+
+'*****************************************************************************
+'[概要] 設定画面を表示する
+'[引数] なし
+'[戻値] なし
+'*****************************************************************************
+Public Sub SetOption()
+    'フォームを表示
+    Call frmOption.Show
+End Sub
+
 
