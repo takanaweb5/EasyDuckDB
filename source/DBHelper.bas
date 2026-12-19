@@ -1,4 +1,4 @@
-Attribute VB_Name = "Utf8Str"
+Attribute VB_Name = "DBHelper"
 Option Explicit
 
 Private Const CP_UTF8 As Long = 65001
