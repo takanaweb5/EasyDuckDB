@@ -21,6 +21,7 @@ Private Const DuckDBTypeDouble As Long = 11
 Private Const DuckDBTypeTimestamp As Long = 12
 Private Const DuckDBTypeDate As Long = 13
 Private Const DuckDBTypeTime As Long = 14
+Private Const DuckDBTypeHugeInt As Long = 16
 Private Const DuckDBTypeVarchar As Long = 17
 Private Const DuckDBTypeSqlNull As Long = 36
 
@@ -624,7 +625,7 @@ End Function
 '[戻値] 読み取った値
 '*****************************************************************************
 Private Function ReadVectorValue(ByVal dataPtr As LongPtr, ByVal typeId As Long, ByVal idx As Long) As Variant
-    Dim i32 As Long, i64 As LongLong, dbl As Double, flt As Single, bln As Boolean
+    Dim i32 As Long, i64 As LongLong, i64Hi As LongLong, dbl As Double, flt As Single, bln As Boolean
     Dim i16 As Integer, byt As Byte
     Select Case typeId
         Case DuckDBTypeTinyInt
@@ -641,6 +642,15 @@ Private Function ReadVectorValue(ByVal dataPtr As LongPtr, ByVal typeId As Long,
         Case DuckDBTypeBigInt
             Call CopyMemory(i64, ByVal (dataPtr + idx * 8), 8)
             ReadVectorValue = i64
+        Case DuckDBTypeHugeInt
+            '128bit整数: 下位64bitの符号と上位64bitが一致する（BIGINTに収まる）場合だけ値を返す
+            Call CopyMemory(i64, ByVal (dataPtr + idx * 16), 8)
+            Call CopyMemory(i64Hi, ByVal (dataPtr + idx * 16 + 8), 8)
+            If (i64 < 0 And i64Hi <> -1) Or (i64 >= 0 And i64Hi <> 0) Then
+                ReadVectorValue = CVErr(xlErrNum)
+            Else
+                ReadVectorValue = i64
+            End If
         Case DuckDBTypeDouble
             Call CopyMemory(dbl, ByVal (dataPtr + idx * 8), 8)
             ReadVectorValue = dbl
