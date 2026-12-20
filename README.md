@@ -140,7 +140,10 @@ SQLの実行結果をセル関数で表示します。
 - **再計算のトリガーにしたいセル**（省略可）：再計算のトリガーにしたいセルがある場合のみ指定します。個別セルまたはセル範囲を必要に応じて複数指定できます。
 
 #### 使用例
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/83ef08d1-77a9-888c-9d43-1f8f5d56ec33.png)
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/d8139073-7aa6-4644-88db-431dfc26800a.png)
+
+
+
 
 ---
 
