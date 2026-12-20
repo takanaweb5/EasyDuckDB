@@ -363,7 +363,7 @@ On Error GoTo ErrHandle
         If strCols <> "" Then
             strCols = strCols & ", "
         End If
-        strCols = strCols & """" & CStr(vData(1, lngCol)) & """ " & strTypes(lngCol)
+        strCols = strCols & """" & CStr(vData(1, lngSrcCols(lngCol))) & """ " & strTypes(lngCol)
     Next
 
     ' テーブル作成SQLを組み立て
