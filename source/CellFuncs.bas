@@ -47,6 +47,8 @@ End Function
 '[戻値] 実行結果(2次元配列)※セル関数で配列数式形式(Ctrl+Shift+Enter)で取り出す
 '*****************************************************************************
 Public Function DuckQuery(ByRef objSQLCell As Range, ParamArray Dummy()) As Variant
+Attribute DuckQuery.VB_Description = "SQLの実行結果を2次元配列で返します"
+Attribute DuckQuery.VB_ProcData.VB_Invoke_Func = " \n20"
 On Error GoTo ErrHandle
     'SQLを取得し、構文チェックを実施する
     Dim clsDBAccess  As New DuckDBAccess

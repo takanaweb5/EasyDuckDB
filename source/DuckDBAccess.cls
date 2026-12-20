@@ -321,7 +321,7 @@ Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByV
     Dim lngRow As Long, lngCol As Long
 
 On Error GoTo ErrHandle
-    vData = ExecSQL.ReadRangeValues(objRange)
+    vData = DBHelper.ReadRangeValues(objRange)
 
     If blnSelectOnly Then lngSelCount = ExecSQL.FindSourceCols(vData, objRange.Columns.Count, strSourceSQL, lngSrcCols)
     If lngSelCount = 0 Then
@@ -341,7 +341,7 @@ On Error GoTo ErrHandle
         If strCols <> "" Then
             strCols = strCols & ", "
         End If
-        strCols = strCols & """" & ExecSQL.GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
+        strCols = strCols & """" & DBHelper.GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
     Next
 
     ' テーブル作成SQLを組み立て
@@ -394,13 +394,13 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Wo
         For Each objMatch In objRegExp.Execute(strSQL)
             ' 例：{A1} または {Sheet1!A1:B10} や名前など
             strRef = objMatch.SubMatches(0)
-            Set objRng = ExecSQL.ToRange(strRef, objSheet)
+            Set objRng = DBHelper.ToRange(strRef, objSheet)
             If objRng Is Nothing Then
                 ' シート名のみの場合　例：Sheet1 → Sheet1!A1
                 If Right(strRef, 1) = "!" Then
-                    Set objRng = ExecSQL.ToRange(strRef & "A1", objSheet)
+                    Set objRng = DBHelper.ToRange(strRef & "A1", objSheet)
                 Else
-                    Set objRng = ExecSQL.ToRange(strRef & "!A1", objSheet)
+                    Set objRng = DBHelper.ToRange(strRef & "!A1", objSheet)
                 End If
                 If Not objRng Is Nothing Then
                     Set objRng = objRng.Worksheet.Cells
