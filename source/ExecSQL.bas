@@ -308,26 +308,6 @@ Private Function GetRangeText(ByRef objRange As Range) As String
 End Function
 
 '*****************************************************************************
-'[概要] 範囲の列のうち、見出し名（大文字小文字を区別しない）がSQLに出現する列の番号を配列に格納する
-'[引数] 範囲のデータ（2次元配列）、列数、SQL、列番号の格納先（出力）
-'[戻値] 出現した列数（0の場合は該当なし）
-'*****************************************************************************
-Public Function FindSourceCols(ByRef vData As Variant, ByVal lngCols As Long, ByVal strSQL As String, ByRef lngSrcCols() As Long) As Long
-    Dim lngCol As Long
-    Dim lngCount As Long
-    Dim strUpperSQL As String
-    strUpperSQL = ToUpperAscii(strSQL)
-    ReDim lngSrcCols(1 To lngCols)
-    For lngCol = 1 To lngCols
-        If InStr(1, strUpperSQL, ToUpperAscii(GetColumnName(vData, lngCol)), vbBinaryCompare) > 0 Then
-            lngCount = lngCount + 1
-            lngSrcCols(lngCount) = lngCol
-        End If
-    Next
-    FindSourceCols = lngCount
-End Function
-
-'*****************************************************************************
 '[概要] 設定画面を表示する
 '[引数] なし
 '[戻値] なし

@@ -1,5 +1,6 @@
 Attribute VB_Name = "DBHelper"
 Option Explicit
+Option Private Module
 
 Private Const CP_UTF8 As Long = 65001
 Private Declare PtrSafe Function MultiByteToWideChar Lib "kernel32" (ByVal CodePage As Long, ByVal dwFlags As Long, ByVal lpMultiByteStr As LongPtr, ByVal cbMultiByte As Long, ByVal lpWideCharStr As LongPtr, ByVal cchWideChar As Long) As Long
@@ -120,7 +121,7 @@ Private Function GetTempTableWarning(ByRef objTempTableRanges As Object, ByVal s
     For Each objTempKey In objTempTableRanges.Keys
         vItem = objTempTableRanges(objTempKey)
         Set objRng = vItem(0)
-        vData = ReadRangeValues(objRng)
+        vData = objRng.Value
         lngRows = objRng.Rows.Count - 1
         lngCols = objRng.Columns.Count
         lngSel = FindSourceCols(vData, lngCols, strSQL, lngSrcCols)
@@ -140,35 +141,22 @@ Private Function GetTempTableWarning(ByRef objTempTableRanges As Object, ByVal s
 End Function
 
 '*****************************************************************************
-'[概要] 範囲の値を2次元配列で取得する（1セルの場合も2次元配列にする）
-'[引数] 範囲
-'[戻値] 範囲の値（2次元配列）
+'[概要] 範囲の列のうち、見出し名（大文字小文字を区別しない）がSQLに出現する列の番号を配列に格納する
+'[引数] 範囲のデータ（2次元配列）、列数、SQL、列番号の格納先（出力）
+'[戻値] 出現した列数（0の場合は該当なし）
 '*****************************************************************************
-Public Function ReadRangeValues(ByRef objRange As Range) As Variant
-    Dim vData As Variant
-    Dim vOne(1 To 1, 1 To 1) As Variant
-    vData = objRange.Value
-    If Not IsArray(vData) Then
-        vOne(1, 1) = vData
-        vData = vOne
-    End If
-    ReadRangeValues = vData
-End Function
-
-'*****************************************************************************
-'[概要] 範囲の見出し（1行目）から列名を取得する（空の場合は col＋列番号）
-'[引数] 範囲のデータ（2次元配列）、列番号
-'[戻値] 列名
-'*****************************************************************************
-Public Function GetColumnName(ByRef vData As Variant, ByVal lngCol As Long) As String
-    If IsError(vData(1, lngCol)) Then
-        GetColumnName = ""
-    Else
-        GetColumnName = CStr(vData(1, lngCol))
-    End If
-    ' もし列名が空なら、col1, col2, ... とする
-    If GetColumnName = "" Then
-        GetColumnName = "col" & lngCol
-    End If
+Public Function FindSourceCols(ByRef vData As Variant, ByVal lngCols As Long, ByVal strSQL As String, ByRef lngSrcCols() As Long) As Long
+    Dim lngCol As Long
+    Dim lngCount As Long
+    Dim strUpperSQL As String
+    strUpperSQL = ToUpperAscii(strSQL)
+    ReDim lngSrcCols(1 To lngCols)
+    For lngCol = 1 To lngCols
+        If InStr(1, strUpperSQL, ToUpperAscii(CStr(vData(1, lngCol))), vbBinaryCompare) > 0 Then
+            lngCount = lngCount + 1
+            lngSrcCols(lngCount) = lngCol
+        End If
+    Next
+    FindSourceCols = lngCount
 End Function
 

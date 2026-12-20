@@ -126,6 +126,28 @@ Private Sub Class_Terminate()
 End Sub
 
 '*****************************************************************************
+'[概要] データベースを開いてコネクションを取得する
+'[引数] なし
+'[戻値] 成功時0(DuckDBSuccess)
+'*****************************************************************************
+Private Function OpenDB() As Long
+    OpenDB = duckdb_open(0, FDB)
+    If OpenDB = DuckDBSuccess Then
+        OpenDB = duckdb_connect(FDB, FConn)
+    End If
+End Function
+
+'*****************************************************************************
+'[概要] コネクションを切断してデータベースを閉じる
+'[引数] なし
+'[戻値] なし
+'*****************************************************************************
+Private Sub CloseDB()
+    If FConn <> 0 Then Call duckdb_disconnect(FConn)
+    If FDB <> 0 Then Call duckdb_close(FDB)
+End Sub
+
+'*****************************************************************************
 '[プロパティ] Headers ※True=最初の行を見出しとして扱う
 '[引数] なし
 '*****************************************************************************
@@ -321,9 +343,9 @@ Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByV
     Dim lngRow As Long, lngCol As Long
 
 On Error GoTo ErrHandle
-    vData = DBHelper.ReadRangeValues(objRange)
+    vData = objRange.Value
 
-    If blnSelectOnly Then lngSelCount = ExecSQL.FindSourceCols(vData, objRange.Columns.Count, strSourceSQL, lngSrcCols)
+    If blnSelectOnly Then lngSelCount = DBHelper.FindSourceCols(vData, objRange.Columns.Count, strSourceSQL, lngSrcCols)
     If lngSelCount = 0 Then
         ReDim lngSrcCols(1 To objRange.Columns.Count)
         For lngCol = 1 To objRange.Columns.Count
@@ -341,7 +363,7 @@ On Error GoTo ErrHandle
         If strCols <> "" Then
             strCols = strCols & ", "
         End If
-        strCols = strCols & """" & DBHelper.GetColumnName(vData, lngSrcCols(lngCol)) & """ " & strTypes(lngCol)
+        strCols = strCols & """" & CStr(vData(1, lngCol)) & """ " & strTypes(lngCol)
     Next
 
     ' テーブル作成SQLを組み立て
@@ -666,28 +688,6 @@ Private Function ReadDuckString(ByVal strStructPtr As LongPtr) As String
         ReadDuckString = BytesUTF8ToString(sl.ptr, s.strLen)
     End If
 End Function
-
-'*****************************************************************************
-'[概要] データベースを開いてコネクションを取得する
-'[引数] なし
-'[戻値] 成功時0(DuckDBSuccess)
-'*****************************************************************************
-Private Function OpenDB() As Long
-    OpenDB = duckdb_open(0, FDB)
-    If OpenDB = DuckDBSuccess Then
-        OpenDB = duckdb_connect(FDB, FConn)
-    End If
-End Function
-
-'*****************************************************************************
-'[概要] コネクションを切断してデータベースを閉じる
-'[引数] なし
-'[戻値] なし
-'*****************************************************************************
-Private Sub CloseDB()
-    If FConn <> 0 Then Call duckdb_disconnect(FConn)
-    If FDB <> 0 Then Call duckdb_close(FDB)
-End Sub
 
 '*****************************************************************************
 '[概要] メモリ上のUTF-8バイト列を文字列に変換する
