@@ -50,7 +50,10 @@ https://duckdb.org/docs/2.0/installation?platform=windows&environment=c
 ## 基本操作
 セルにSQLを書き込み、そのセル範囲を選択した状態で「SQL実行」ボタンを押下します。
 
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/46c422f1-5582-3cd1-e4f2-d4e9bfa048e7.png)
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/e071d432-0255-4067-bf51-fb45dff59aed.png)
+
+
+
 
 ExcelのデータをSQLに与えるには、セルの範囲を `{{Sheet1!A1:F1000}}` のように `{{}}` で囲んで指定します。
 ※セル関数で参照を与える書式と同じです（定義された名前も使用可能です）。
@@ -72,40 +75,33 @@ SQLの中に `{A1}` や `{Sheet1!A1}` のように `{}` で囲んでセルアド
 ### 1. サブクエリの記述（★筆者最もおすすめの機能）
 わざわざCTE（WITH句）を使って1つの長いSQLにまとめなくても、サブクエリ部分を独立したセルのSQLとして分けて記述できます。サブクエリ単体での実行・デバッグも容易に行えます。
 
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/fa5b44c3-efea-99ca-c921-c61e48c59d80.png)
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/95641c5a-f22c-41d1-8d16-991abb6f5088.png)
 
 ### 2. パラメータの記述
 レコードの抽出条件などに、特定セルの値を差し込んで使用することができます。
 
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/793a4c14-3329-52d1-be35-5741e112177d.png)
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/2f1a78db-37a0-4995-80f0-5097877f4131.png)
+
 
 ### 3. {MYPATH}について
 `{MYPATH}` と記述された箇所は、作業中のExcelファイルが存在するフォルダのフルパスに置換されます。
 CSVの出力先をExcelと同じフォルダに指定したい場合などにご利用ください。
 
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/2b7afa02-a950-09ad-b4c1-ca07fc368fb4.png)
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/bd918192-cc31-4ab9-adf1-41f85a86a6bc.png)
 
-### 4. {MYSHEET}について
-`{MYSHEET}` と記述された箇所は、SQLが記述されているシートの名前に置換されます。
-
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/e9793c53-45cb-a430-f7fa-b68d1ed97996.png)
-
-### 5. 複数行の選択
-下記の例のように、複数行のセル範囲を指定して展開することも可能です。
-
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/1a6311f9-7fc5-a409-a547-ea6ebcc1bf2a.png)
-
-### 6. 見出し列の選択
+### 4. 見出し列の選択
 下記の例のように見出し列のセル範囲（複数列のセル範囲）を指定した場合は、見出しの羅列（カンマ区切り）としてSQLに展開します（※空白セルは無視します）。
 
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/fbe1db5c-cbf9-0f76-f841-678af9a6ce66.png)
+
+![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/2d64647e-2e53-4a9c-b1f6-08bcef19a379.png)
+
 
 具体的に `{A1:C1}` 部分が展開されたSQLは以下の通りとなります。
 ※見出しがシートの1行目の場合は、`{A:C}` と簡潔に記述することも可能です。
 
 ```sql
 SELECT 名前,科目,点数
-  FROM {{A1:C5}}
+FROM {{A:C}}
 ```
 
 ---
@@ -127,9 +123,6 @@ IN演算子の条件の羅列などを想定して、セル範囲の各値を区
   - `""` の時：`111,222,333`
 - **区切り文字**：`","` など
 - **連結セル**：値を連結したいセル範囲を指定します（複数のセル範囲を指定可能です。※空白セルは無視します）。
-
-#### 使用例
-![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/9b51ad14-26d5-67ef-d206-9600f4947b07.png)
 
 ---
 
