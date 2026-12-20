@@ -1,7 +1,7 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmOption 
    Caption         =   "オプション"
-   ClientHeight    =   4500
+   ClientHeight    =   4812
    ClientLeft      =   48
    ClientTop       =   336
    ClientWidth     =   4980
@@ -14,7 +14,16 @@ Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
 
+
 Option Explicit
+
+Private Declare PtrSafe Function LoadCursor Lib "user32" Alias "LoadCursorA" (ByVal hInstance As LongPtr, ByVal lpCursorName As LongPtr) As LongPtr
+Private Declare PtrSafe Function SetCursor Lib "user32" (ByVal hCursor As LongPtr) As LongPtr
+
+Private Const IDC_HAND As Long = 32649           ' システムの手カーソルID
+Private Const URL_COLOR_HOVER As Long = &H800080 ' ホバー時の文字色（紫）
+
+Private mlblURLColor As Long                     ' ラベルの元の文字色
 
 '*****************************************************************************
 '[イベント]　cmdOpenFolder_Click
@@ -32,7 +41,7 @@ Private Sub cmdOpenFolder_Click()
 
         ' 「開く」が押された場合のみ処理
         If .Show = -1 Then
-            txtFolder.text = .SelectedItems(1)
+            txtFolder.Text = .SelectedItems(1)
         End If
     End With
 End Sub
@@ -42,7 +51,8 @@ End Sub
 '[ 概  要 ]　フォームロード時
 '*****************************************************************************
 Private Sub UserForm_Initialize()
-    txtFolder.text = GetSetting(REGKEY, "KEY", "DllFolder", "")
+    txtFolder.Text = GetSetting(REGKEY, "KEY", "DllFolder", "")
+    mlblURLColor = lblURL.ForeColor
     If GetSetting(REGKEY, "KEY", "TempCol", True) Then
         optTempCol1.Value = True
     Else
@@ -59,7 +69,7 @@ Private Sub UserForm_Initialize()
     End If
     On Error GoTo 0
 
-    txtVersion.text = "EasyDuckDB" & "   Ver 1.0" & vbCrLf & "duckdb.dll" & "   " & strDuck
+    txtVersion.Text = "EasyDuckDB" & "   Ver 1.0" & vbCrLf & "duckdb.dll" & "   " & strDuck
 End Sub
 
 '*****************************************************************************
@@ -67,7 +77,7 @@ End Sub
 '[ 概  要 ]　ＯＫボタン押下時
 '*****************************************************************************
 Private Sub cmdOK_Click()
-    Call SaveSetting(REGKEY, "KEY", "DllFolder", txtFolder.text)
+    Call SaveSetting(REGKEY, "KEY", "DllFolder", txtFolder.Text)
     Call SaveSetting(REGKEY, "KEY", "TempCol", optTempCol1.Value)
     Call Unload(Me)
 End Sub
@@ -78,5 +88,30 @@ End Sub
 '*****************************************************************************
 Private Sub cmdCancel_Click()
     Call Unload(Me)
+End Sub
+
+'*****************************************************************************
+'[イベント]　lblURL_Click
+'[ 概  要 ]　URLラベルクリック時
+'*****************************************************************************
+Private Sub lblURL_Click()
+    Call ThisWorkbook.FollowHyperlink(lblURL.Caption)
+End Sub
+
+'*****************************************************************************
+'[イベント]　lblURL_MouseMove
+'[ 概  要 ]　URLラベルにマウスが乗った時
+'*****************************************************************************
+Private Sub lblURL_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+    lblURL.ForeColor = URL_COLOR_HOVER
+    Call SetCursor(LoadCursor(0, IDC_HAND))
+End Sub
+
+'*****************************************************************************
+'[イベント]　UserForm_MouseMove
+'[ 概  要 ]　URLラベルからマウスが離れた時
+'*****************************************************************************
+Private Sub UserForm_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+    lblURL.ForeColor = mlblURLColor
 End Sub
 
