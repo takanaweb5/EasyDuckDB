@@ -136,7 +136,7 @@ On Error GoTo ErrHandle
     If Err.Number <> 0 Then
         If Err.LastDllError = 126 Then
             Call MsgBox( _
-                "duckdb.dll が見つかりません。" & vbCrLf & _
+                "duckdb.dll が読み込めません。" & vbCrLf & _
                 "以下のいずれかを実施してください。" & vbCrLf & _
                 "・PATH の通ったフォルダーにコピーする" & vbCrLf & _
                 "・このファイルと同じフォルダーにコピーする" & vbCrLf & _
