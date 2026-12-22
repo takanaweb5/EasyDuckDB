@@ -43,10 +43,10 @@ End Function
 
 '*****************************************************************************
 '[概要] SQLの結果を2次元配列で取得する
-'[引数] SQLの入力されたセル、Dummy():再計算のトリガーにしたいセルがあれば設定する
+'[引数] SQLの入力されたセル、blnHeader:Trueで結果の先頭行に見出しを含める、Dummy():再計算のトリガーにしたいセルがあれば設定する
 '[戻値] 実行結果(2次元配列)※セル関数で配列数式形式(Ctrl+Shift+Enter)で取り出す
 '*****************************************************************************
-Public Function DuckQuery(ByRef objSQLCell As Range, ParamArray Dummy()) As Variant
+Public Function DuckQuery(ByRef objSQLCell As Range, ByVal blnHeader As Boolean, ParamArray Dummy()) As Variant
 Attribute DuckQuery.VB_Description = "SQLの実行結果を2次元配列で返します"
 Attribute DuckQuery.VB_ProcData.VB_Invoke_Func = " \n20"
 On Error GoTo ErrHandle
@@ -58,7 +58,9 @@ On Error GoTo ErrHandle
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, DecideSelectOnly(objTempTableRanges, strSQL, False))
 
-    'SELECT文の実行結果の2次元配列を取得
+    'SELECT文の実行結果の2次元配列を取得（0件の場合は#N/Aがそのまま返る）
+    clsDBAccess.HasHeader = blnHeader
+    clsDBAccess.QueryMode = True
     DuckQuery = clsDBAccess.ExecuteToArray()
     Exit Function
 ErrHandle:

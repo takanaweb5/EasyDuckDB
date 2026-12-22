@@ -23,8 +23,9 @@ Option Explicit
 '
 '    strMsg = "SQLの実行結果を2次元配列で返します"
 '    strInMsg(1) = "：SQLの入力されたセル"
-'    strInMsg(2) = "：再計算のトリガーにしたいセルがあれば指定します(いくつでも可)"
-'    Call Application.MacroOptions("DuckQuery", strMsg, , , , , "EasyDuckDB", , , , Array(strInMsg(1), strInMsg(2)))
+'    strInMsg(2) = "：TRUEで結果の先頭行に見出しを含めます"
+'    strInMsg(3) = "：再計算のトリガーにしたいセルがあれば指定します(いくつでも可)"
+'    Call Application.MacroOptions("DuckQuery", strMsg, , , , , "EasyDuckDB", , , , Array(strInMsg(1), strInMsg(2), strInMsg(3)))
 '
 '    strMsg = "セル参照の反映とコメント削除を実行した後の、データベースに渡すSQLを表示します"
 '    strInMsg(1) = "：SQLの入力されたセル"

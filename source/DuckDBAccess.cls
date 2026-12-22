@@ -80,6 +80,8 @@ Private FDll As LongPtr
 Private FSQL As String
 Private FDB As LongPtr
 Private FConn As LongPtr
+Private FHasHeader As Boolean
+Private FQueryMode As Boolean
 
 ' duckdb_string_t(16バイト) 短い文字列(<=12バイト)はインライン格納
 Private Type DuckDBStringShort
@@ -101,6 +103,8 @@ End Type
 '*****************************************************************************
 Private Sub Class_Initialize()
     Dim strDll As String
+    FHasHeader = True
+    FQueryMode = False
     FDll = LoadLibrary("duckdb.dll")
     If FDll = 0 Then
         strDll = GetSetting(REGKEY, "KEY", "DllFolder", "")
@@ -110,7 +114,7 @@ Private Sub Class_Initialize()
             FDll = LoadLibrary(strDll)
         End If
     End If
-    
+
     If OpenDB() <> DuckDBSuccess Then Call Err.Raise(513, , "DuckDBのオープンに失敗しました")
 End Sub
 
@@ -157,6 +161,21 @@ Public Property Let SQL(ByVal strSQL As String)
     FSQL = strSQL
 End Property
 
+'*****************************************************************************
+'[プロパティ] 結果の先頭行に列名（見出し）を含めるか
+'[引数] True:含める、False:含めない
+'*****************************************************************************
+Public Property Let HasHeader(ByVal blnValue As Boolean)
+    FHasHeader = blnValue
+End Property
+
+'*****************************************************************************
+'[プロパティ] クエリ用途モード（Trueの時、NULLはEmptyではなく#NULL!エラーとして返す）
+'[引数] True:クエリ用途、False:通常
+'*****************************************************************************
+Public Property Let QueryMode(ByVal blnValue As Boolean)
+    FQueryMode = blnValue
+End Property
 
 '*****************************************************************************
 '[概要] DuckDBライブラリ（duckdb.dll）のバージョンを取得する
@@ -175,15 +194,15 @@ End Function
 Public Function Execute(Optional ByVal strSQL As String = "") As Long
     Dim res As LongPtr ' duckdb_result 構造体バッファ（環境に合わせて十分なサイズを確保）
     Dim resBuf(0 To 255) As LongPtr
-    
+
     If strSQL = "" Then strSQL = FSQL
-    
-On Error GoTo ErrHandle
+
+    On Error GoTo ErrHandle
     res = VarPtr(resBuf(0))
     If duckdb_query(FConn, StrPtr(StringToUTF8(strSQL)), res) <> DuckDBSuccess Then
         Call Err.Raise(513, , UTF8ToString(duckdb_result_error(res)))
     End If
-    
+
     Execute = CLng(duckdb_rows_changed(res))
     Call duckdb_destroy_result(res)
     Exit Function
@@ -218,30 +237,44 @@ Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
     Dim chunk As LongPtr, chunkSize As Long, vec As LongPtr, lType As LongPtr, typeId As Long
     Dim dataPtr As LongPtr, valPtr As LongPtr
     Dim vData() As Variant
-    
+
     If strSQL = "" Then strSQL = FSQL
-    
-On Error GoTo ErrHandle
+
+    On Error GoTo ErrHandle
     res = VarPtr(resBuf(0))
     If duckdb_query(FConn, StrPtr(StringToUTF8(strSQL)), res) <> DuckDBSuccess Then
         Call Err.Raise(513, , UTF8ToString(duckdb_result_error(res)))
     End If
-    
+
     colCount = CLng(duckdb_column_count(res))
     chunkCount = CLng(duckdb_result_chunk_count(res))
-    
+
     ' 総行数を集計
     For cIdx = 0 To chunkCount - 1
         chunk = duckdb_result_get_chunk(res, cIdx)
         totalRows = totalRows + CLng(duckdb_data_chunk_get_size(chunk))
         Call duckdb_destroy_data_chunk(chunk)
     Next
-    
-    ReDim vData(0 To totalRows, 1 To colCount)
-    For x = 1 To colCount
-        vData(0, x) = UTF8ToString(duckdb_column_name(res, x - 1))
-    Next
-    
+
+    ' 見出しなしで明細行が0件の場合は#N/Aを返す
+    If Not FHasHeader And totalRows = 0 Then
+        Call duckdb_destroy_result(res)
+        ExecuteToArray = CVErr(xlErrNA)
+        Exit Function
+    End If
+
+    If FHasHeader Then
+        ReDim vData(0 To totalRows, 1 To colCount)
+    Else
+        ReDim vData(1 To totalRows, 1 To colCount)
+    End If
+
+    If FHasHeader Then
+        For x = 1 To colCount
+            vData(0, x) = UTF8ToString(duckdb_column_name(res, x - 1))
+        Next
+    End If
+
     rBase = 1
     For cIdx = 0 To chunkCount - 1
         chunk = duckdb_result_get_chunk(res, cIdx)
@@ -262,7 +295,7 @@ On Error GoTo ErrHandle
                 Else
                     ' バリデーションポインタがある場合、NULLチェック
                     If duckdb_validity_row_is_valid(valPtr, rowInChunk) = 0 Then
-                        vData(y, x) = Empty
+                        vData(y, x) = IIf(FQueryMode, CVErr(xlErrNull), Empty)
                     Else
                         vData(y, x) = ReadVectorValue(dataPtr, typeId, rowInChunk)
                     End If
@@ -513,7 +546,7 @@ Private Function ReadVectorValue(ByVal dataPtr As LongPtr, ByVal typeId As Long,
         Case DuckDBTypeVarchar
             ReadVectorValue = ReadDuckString(dataPtr + idx * 16)
         Case DuckDBTypeSqlNull
-            ReadVectorValue = Empty
+            ReadVectorValue = IIf(FQueryMode, CVErr(xlErrNull), Empty)
         Case Else
             ReadVectorValue = Empty
     End Select
