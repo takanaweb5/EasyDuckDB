@@ -182,13 +182,7 @@ On Error GoTo ErrHandle
     Call MsgBox(strTitle & lngRecCount & " 件です" & Replace(strTime, "{実行時間}", Int(Timer() - dblTime)))
     Exit Sub
 ErrHandle:
-    Dim strErrMsg As String
-    If InStr(1, Err.Description, "パラメーターの値が設定されていません") > 0 Then
-        strErrMsg = "カラムの指定に誤りがあります" & vbCrLf & clsDBAccess.CheckSQL
-    Else
-        strErrMsg = Err.Description
-    End If
-    Call MsgBox(strErrMsg & Replace(strTime, "{実行時間}", Int(Timer() - dblTime)))
+    Call MsgBox(Err.Description & Replace(strTime, "{実行時間}", Int(Timer() - dblTime)))
 End Sub
 
 '*****************************************************************************
