@@ -544,7 +544,11 @@ Private Function ReadVectorValue(ByVal dataPtr As LongPtr, ByVal typeId As Long,
             Call CopyMemory(i64, ByVal (dataPtr + idx * 8), 8)
             ReadVectorValue = #1/1/1970# + i64 / 86400000000#
         Case DuckDBTypeVarchar
+            '数値・日付に見える文字列がセル書き込み時に自動変換されないよう先頭に'を付ける
             ReadVectorValue = ReadDuckString(dataPtr + idx * 16)
+            If ReadVectorValue <> "" And Not FQueryMode Then
+                ReadVectorValue = "'" & ReadVectorValue
+            End If
         Case DuckDBTypeSqlNull
             ReadVectorValue = IIf(FQueryMode, CVErr(xlErrNull), Empty)
         Case Else
