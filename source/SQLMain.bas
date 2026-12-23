@@ -1,4 +1,4 @@
-Attribute VB_Name = "basSQL"
+Attribute VB_Name = "SQLMain"
 Option Explicit
 Option Private Module
 
