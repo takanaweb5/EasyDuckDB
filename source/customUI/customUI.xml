@@ -2,15 +2,15 @@
 <mso:customUI xmlns:doc="http://schemas.microsoft.com/office/2006/01/customui/currentDocument" xmlns:mso="http://schemas.microsoft.com/office/2006/01/customui">
 <mso:ribbon>
 <mso:tabs>
-<mso:tab id="UserTab1" label="EasyDuckDB">
-<mso:group id="UserTab1_group1" label="DuckDB">
-<mso:button idQ="doc:DuckDB_1"    visible="true" size="large" label="SELECT実行"             imageMso="AccessFormDatasheet" onAction="ExecSQL.ExecuteSQL1"
+<mso:tab id="UserTab1" label="SQL">
+<mso:group id="UserTab1_group1" label="SQL">
+<mso:button idQ="doc:sql_1"    visible="true" size="large" label="SELECT実行"             imageMso="AccessFormDatasheet" onAction="basSQL.ExecuteSQL1"
             supertip="SELECT文を実行して結果をセルに表示します" />
-<mso:button idQ="doc:DuckDB_2"    visible="true" size="large" label="SQL実行"                imageMso="OrgChartDataImport"  onAction="ExecSQL.ExecuteSQL2"
+<mso:button idQ="doc:sql_2"    visible="true" size="large" label="SQL実行"                imageMso="OrgChartDataImport"  onAction="basSQL.ExecuteSQL2"
             supertip="更新系のSQLを実行します" />
-<mso:button idQ="doc:DuckDB_3"        visible="true" size="large" label="ひな型SQL作成"          imageMso="AdpViewSqlPane"      onAction="ExecSQL.MakeSQL"
+<mso:button idQ="doc:sql_3"        visible="true" size="large" label="ひな型SQL作成"          imageMso="AdpViewSqlPane"      onAction="basSQL.MakeSQL"
             supertip="選択されたセル範囲を対象にSELECT文のひな型を作成し、クリップボードにコピーします" />
-<mso:button idQ="doc:DuckDB_4" visible="true" size="large" label="設定" imageMso="AddInManager"     onAction="ExecSQL.SetOption"
+<mso:button idQ="doc:sql_4" visible="true" size="large" label="設定" imageMso="AddInManager"     onAction="basSQL.SetOption"
             supertip="設定画面を開きます" />
 </mso:group>
 
