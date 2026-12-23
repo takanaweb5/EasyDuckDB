@@ -43,19 +43,29 @@ End Function
 
 '*****************************************************************************
 '[概要] SQLの結果を2次元配列で取得する
-'[引数] SQLの入力されたセル、blnHeader:Trueで結果の先頭行に見出しを含める、Dummy():再計算のトリガーにしたいセルがあれば設定する
-'[戻値] 実行結果(2次元配列)※セル関数で配列数式形式(Ctrl+Shift+Enter)で取り出す
+'[引数] SQLの入力されたセルまたはSQL文字列、blnHeader:Trueで結果の先頭行に見出しを含める、Dummy():再計算のトリガーにしたいセルがあれば設定する
+'[戻値] 実行結果(2次元配列)※セル関数でスピルで取り出す
 '*****************************************************************************
-Public Function SQLQuery(ByRef objSQLCell As Range, ByVal blnHeader As Boolean, ParamArray Dummy()) As Variant
-Attribute SQLQuery.VB_Description = "SQLの実行結果を2次元配列で返します"
+Public Function SQLQuery(ByVal vSQL As Variant, ByVal blnHeader As Boolean, ParamArray Dummy()) As Variant
+Attribute SQLQuery.VB_Description = "SQLの実行結果をスピルで返します"
 Attribute SQLQuery.VB_ProcData.VB_Invoke_Func = " \n20"
 On Error GoTo ErrHandle
     'SQLを取得し、構文チェックを実施する
     Dim clsDBAccess  As New DuckDBAccess
     Dim objTempTableRanges As Object
     Dim strSQL As String
-    strSQL = ReplaceCellReference(objSQLCell)
-    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
+    Dim objSQLCell As Range
+    Dim objSheet As Worksheet
+    '第1引数がセルの場合は参照置換済みのSQLを取得、文字列の場合はそのままSQLとして使う
+    If TypeOf vSQL Is Range Then
+        Set objSQLCell = vSQL
+        strSQL = ReplaceCellReference(objSQLCell)
+        Set objSheet = objSQLCell.Worksheet
+    Else
+        strSQL = CStr(vSQL)
+        Set objSheet = Application.Caller.Worksheet
+    End If
+    clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSheet, objTempTableRanges)
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, DecideSelectOnly(objTempTableRanges, strSQL, False))
 
     'SELECT文の実行結果の2次元配列を取得（0件の場合は#N/Aがそのまま返る）

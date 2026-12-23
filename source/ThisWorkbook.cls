@@ -40,8 +40,8 @@ Private Sub InstHelpMsg()
     strInMsg(3) = "：値を連結したいセル範囲を指定します(複数指定可)"
     Call Application.MacroOptions("ValueJoin", strMsg, , , , , "EasySQL", , , , Array(strInMsg(1), strInMsg(2), strInMsg(3)))
 
-    strMsg = "SQLの実行結果を2次元配列で返します"
-    strInMsg(1) = "：SQLの入力されたセル"
+    strMsg = "SQLの実行結果をスピルで返します"
+    strInMsg(1) = "：SQLの入力されたセルまたはSQL文字列"
     strInMsg(2) = "：TRUEで結果の先頭行に見出しを含めます"
     strInMsg(3) = "：再計算のトリガーにしたいセルがあれば指定します(いくつでも可)"
     Call Application.MacroOptions("SQLQuery", strMsg, , , , , "EasySQL", , , , Array(strInMsg(1), strInMsg(2), strInMsg(3)))
