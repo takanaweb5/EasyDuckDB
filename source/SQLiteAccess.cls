@@ -36,6 +36,7 @@ Private Declare PtrSafe Function sqlite3_prepare_v2 Lib "winsqlite3.dll" (ByVal 
 Private Declare PtrSafe Function sqlite3_step Lib "winsqlite3.dll" (ByVal stmt As LongPtr) As Long
 Private Declare PtrSafe Function sqlite3_reset Lib "winsqlite3.dll" (ByVal stmt As LongPtr) As Long
 Private Declare PtrSafe Function sqlite3_finalize Lib "winsqlite3.dll" (ByVal stmt As LongPtr) As Long
+Private Declare PtrSafe Function sqlite3_stmt_readonly Lib "winsqlite3.dll" (ByVal stmt As LongPtr) As Long
 
 ' 列情報関連
 Private Declare PtrSafe Function sqlite3_column_count Lib "winsqlite3.dll" (ByVal stmt As LongPtr) As Long
@@ -174,21 +175,60 @@ End Function
 '[戻値] 実行結果の2次元配列
 '*****************************************************************************
 Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
-    Dim stmt As LongPtr
+    Dim stmt As LongPtr, stmtNext As LongPtr
     Dim colCount As Long, rowCount As Long
     Dim x As Long, y As Long
     Dim rc As Long
     Dim vData() As Variant
     Dim blnBool() As Boolean
     Dim blnDate() As Boolean
+    Dim strUtf8 As String
+    Dim pSql As LongPtr, pTail As LongPtr
 
     If strSQL = "" Then strSQL = FSQL
     ' SQL中のNBSP（改行しない空白）を通常の空白に置換する（Web等からコピーしたSQL対策）
     strSQL = Replace(strSQL, ChrW(&HA0), " ")
 
 On Error GoTo ErrHandle
-    If sqlite3_prepare_v2(FDB, StrPtr(StringToUTF8(strSQL)), -1, stmt, 0) <> SQLITE_OK Then
-        Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
+    ' 複数ステートメントを順に実行し、最後の文の結果を返す
+    ' （UTF8文字列はpTailが指し続けるのでローカル変数に保持する）
+    strUtf8 = StringToUTF8(strSQL)
+    pSql = StrPtr(strUtf8)
+    Do
+        If sqlite3_prepare_v2(FDB, pSql, -1, stmtNext, VarPtr(pTail)) <> SQLITE_OK Then
+            Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
+        End If
+        If stmtNext = 0 Then Exit Do
+
+        ' 前の文が未実行なら実行してから破棄する（SELECT等の読み取り専用はそのまま破棄）
+        If stmt <> 0 Then
+            If sqlite3_stmt_readonly(stmt) = 0 Then
+                rc = sqlite3_step(stmt)
+                Do While rc = SQLITE_ROW
+                    rc = sqlite3_step(stmt)
+                Loop
+                If rc <> SQLITE_DONE Then Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
+            End If
+            Call sqlite3_finalize(stmt)
+        End If
+        stmt = stmtNext
+        stmtNext = 0
+
+        ' 列を返さない文（ATTACH等）はその場で実行して完了させる
+        If sqlite3_column_count(stmt) = 0 Then
+            If sqlite3_step(stmt) <> SQLITE_DONE Then Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
+            Call sqlite3_finalize(stmt)
+            stmt = 0
+        End If
+
+        If pTail = 0 Or pTail <= pSql Then Exit Do
+        pSql = pTail
+    Loop
+
+    ' 最後の文が結果を持たない場合は#N/Aを返す
+    If stmt = 0 Then
+        ExecuteToArray = CVErr(xlErrNA)
+        Exit Function
     End If
 
     colCount = sqlite3_column_count(stmt)
@@ -266,6 +306,7 @@ On Error GoTo ErrHandle
     Exit Function
 ErrHandle:
     If stmt <> 0 Then Call sqlite3_finalize(stmt)
+    If stmtNext <> 0 Then Call sqlite3_finalize(stmtNext)
     Call Err.Raise(Err.Number, Err.Source, Err.Description)
 End Function
 
