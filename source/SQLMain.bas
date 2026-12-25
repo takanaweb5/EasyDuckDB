@@ -219,8 +219,6 @@ End Function
 '[戻値] セルの参照値を置換したSQL
 '*****************************************************************************
 Public Function ReplaceCellReference(ByRef objSQLCell As Range) As String
-Attribute ReplaceCellReference.VB_Description = "セル参照の反映とコメント削除を実行した後の、データベースに渡すSQLを表示します"
-Attribute ReplaceCellReference.VB_ProcData.VB_Invoke_Func = " \n19"
 On Error GoTo ErrHandle
     Dim objRegExp  As Object
     Dim objMatch   As Object
