@@ -54,17 +54,16 @@ On Error GoTo ErrHandle
     Dim clsDBAccess  As New DuckDBAccess
     Dim objTempTableRanges As Object
     Dim strSQL As String
-    Dim objSQLCell As Range
     Dim objSheet As Worksheet
-    '第1引数がセルの場合は参照置換済みのSQLを取得、文字列の場合はそのままSQLとして使う
+    '第1引数がセルの場合はその文字列を、文字列の場合はそのままSQLとして使い、共通で参照置換を実施する
     If TypeOf vSQL Is Range Then
-        Set objSQLCell = vSQL
-        strSQL = ReplaceCellReference(objSQLCell)
-        Set objSheet = objSQLCell.Worksheet
+        Set objSheet = vSQL.Worksheet
+        strSQL = GetRangeText(vSQL)
     Else
-        strSQL = CStr(vSQL)
         Set objSheet = Application.Caller.Worksheet
+        strSQL = CStr(vSQL)
     End If
+    strSQL = ReplaceCellReference(strSQL, objSheet)
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSheet, objTempTableRanges)
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, DecideSelectOnly(objTempTableRanges, strSQL, False))
 
@@ -99,6 +98,6 @@ End Function
 Public Function ReplaceCellRef(ByRef objSQLCell As Range) As String
 Attribute ReplaceCellRef.VB_Description = "セル参照の反映とコメント削除を実行した後の、データベースに渡すSQLを表示します"
 Attribute ReplaceCellRef.VB_ProcData.VB_Invoke_Func = " \n20"
-    ReplaceCellRef = ReplaceCellReference(objSQLCell)
+    ReplaceCellRef = ReplaceCellReference(GetRangeText(objSQLCell), objSQLCell.Worksheet)
 End Function
 

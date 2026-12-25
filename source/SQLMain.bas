@@ -163,7 +163,7 @@ On Error GoTo ErrHandle
     Dim strSQL As String
     Dim strReplaced As String
     Dim blnSelectOnly As Boolean
-    strSQL = ReplaceCellReference(objSQLCell)
+    strSQL = ReplaceCellReference(GetRangeText(objSQLCell), objSQLCell.Worksheet)
     strReplaced = clsDBAccess.ReplaceTempTableRef(strSQL, objSQLCell.Worksheet, objTempTableRanges)
     blnSelectOnly = DecideSelectOnly(objTempTableRanges, strSQL, True)
 
@@ -215,10 +215,10 @@ End Function
 '[概要] SQLの{A1}の部分をA1セルの中身で置換する
 '       ただし、{MYPATH}の部分はカレントフォルダに置換える
 '               {MYSHEET}の部分はSQLのあるシート名に置換える
-'[引数] SQLの入力させたセル
+'[引数] SQL文字列、置換の基準とするワークシート
 '[戻値] セルの参照値を置換したSQL
 '*****************************************************************************
-Public Function ReplaceCellReference(ByRef objSQLCell As Range) As String
+Public Function ReplaceCellReference(ByVal strSQL As String, ByRef objWorksheet As Worksheet) As String
 On Error GoTo ErrHandle
     Dim objRegExp  As Object
     Dim objMatch   As Object
@@ -230,7 +230,7 @@ On Error GoTo ErrHandle
     objRegExp.Global = True
     objRegExp.Pattern = "\{(.+?)\}"
     
-    ReplaceCellReference = GetRangeText(objSQLCell)
+    ReplaceCellReference = strSQL
     If objRegExp.Test(ReplaceCellReference) Then
         For Each objMatch In objRegExp.Execute(ReplaceCellReference)
             strReplace = objMatch.SubMatches(0)
@@ -238,11 +238,11 @@ On Error GoTo ErrHandle
             Case "MYPATH"
                 ReplaceCellReference = Replace(ReplaceCellReference, objMatch, ActiveWorkbook.path)
             Case "MYSHEET"
-                ReplaceCellReference = Replace(ReplaceCellReference, objMatch, objSQLCell.Worksheet.Name)
+                ReplaceCellReference = Replace(ReplaceCellReference, objMatch, objWorksheet.Name)
             Case Else
-                Set objRng = ToRange(strReplace, objSQLCell.Worksheet)
+                Set objRng = ToRange(strReplace, objWorksheet)
                 If Not objRng Is Nothing Then
-                    strSubSQL = ReplaceCellReference(objRng)
+                    strSubSQL = ReplaceCellReference(GetRangeText(objRng), objWorksheet)
                     ReplaceCellReference = Replace(ReplaceCellReference, objMatch, strSubSQL)
                 End If
             End Select
@@ -257,7 +257,7 @@ End Function
 '[戻値] セルの値（複数行の時：値が初期値でないセルの値を改行で連結）
 '               （複数列の時：値が初期値でないセルの値を[]ではさみ","で連結）
 '*****************************************************************************
-Private Function GetRangeText(ByRef objRange As Range) As String
+Public Function GetRangeText(ByRef objRange As Range) As String
     Dim i As Long
     Dim strCellText As String
     Dim objCell As Range
