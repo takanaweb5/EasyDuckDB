@@ -291,7 +291,7 @@ End Sub
 '[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）、True:SQLに出現する列のみ、False:全列
 '[戻値] なし
 '*****************************************************************************
-Public Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String, ByVal blnSelectOnly As Boolean)
+Private Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String, ByVal blnSelectOnly As Boolean)
     Dim vData As Variant
     Dim strTypes() As String
     Dim lngSrcCols() As Long
@@ -387,7 +387,9 @@ Private Function InferColumnType(ByRef vData As Variant, ByVal lngCol As Long, B
         If strKind <> "" And InStr(strKinds, strKind) = 0 Then
             strKinds = strKinds & strKind
         End If
-        If strKind = "T" And CDbl(v) <> Int(CDbl(v)) Then blnDay = False
+        If strKind = "T" Then
+            If CDbl(v) <> Int(CDbl(v)) Then blnDay = False
+        End If
     Next
     Select Case strKinds
     Case "B"
