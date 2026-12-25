@@ -110,9 +110,8 @@ End Function
 '*****************************************************************************
 Private Function GetTempTableWarning(ByRef objTempTableRanges As Object, ByVal strSQL As String) As String
     Dim objTempKey As Variant
-    Dim objRng As Range
     Dim vItem As Variant
-    Dim vData As Variant
+    Dim vTableData As Variant
     Dim lngSrcCols() As Long
     Dim lngRows As Long, lngCols As Long, lngSel As Long
     Dim dblReduce As Double
@@ -120,11 +119,10 @@ Private Function GetTempTableWarning(ByRef objTempTableRanges As Object, ByVal s
 
     For Each objTempKey In objTempTableRanges.Keys
         vItem = objTempTableRanges(objTempKey)
-        Set objRng = vItem(0)
-        vData = objRng.Value
-        lngRows = objRng.Rows.Count - 1
-        lngCols = objRng.Columns.Count
-        lngSel = FindSourceCols(vData, lngCols, strSQL, lngSrcCols)
+        vTableData = vItem(0)
+        lngRows = UBound(vTableData, 1) - 1
+        lngCols = UBound(vTableData, 2)
+        lngSel = FindSourceCols(vTableData, lngCols, strSQL, lngSrcCols)
         If lngSel > 0 Then
             dblReduce = dblReduce + CDbl(lngRows) * (lngCols - lngSel)
             strLines = strLines & "{{" & vItem(1) & "}}：" & Format(lngRows, "#,##0") & "行 × " & lngCols & "列 → " & lngSel & "列（" & Format((lngCols - lngSel) / lngCols, "0%") & "削減）" & vbCrLf
@@ -259,9 +257,10 @@ End Function
 
 '*****************************************************************************
 '[概要] SQL内の{{範囲}}を、範囲のデータから作成したテンポラリテーブル名（ダブルクオート付き）に置換する
-'       テンポラリテーブルは作成せず、テーブル名をKeyとして（範囲, 参照文字列）の配列をDictionaryに格納する（同じ名前は1回だけ格納する）
-'[引数] 置換前のSQL、参照を評価する基準のシート、テーブル名と（範囲, 参照文字列）のDictionary（出力）
-'[戻値] 置換後のSQL（不正な範囲の{{...}}は残す）
+'       テンポラリテーブルは作成せず、テーブル名をKeyとして（データ配列, 参照文字列）の配列をDictionaryに格納する（同じ名前は1回だけ格納する）
+'       {{...}}が範囲でない場合は式として評価し、2次元配列が返ればそれをデータ源とする（例：{{VStack(A1:B5,D1:D5)}}）
+'[引数] 置換前のSQL、参照を評価する基準のシート、テーブル名と（データ配列, 参照文字列）のDictionary（出力）
+'[戻値] 置換後のSQL（解決できない{{...}}は残す）
 '*****************************************************************************
 Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Worksheet, ByRef objTempTableRanges As Object) As String
     Dim objRegExp As Object
@@ -269,6 +268,7 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Wo
     Dim objRng As Range
     Dim strRef As String
     Dim strTempName As String
+    Dim vTableData As Variant
 
     Set objTempTableRanges = CreateObject("Scripting.Dictionary")
     Set objRegExp = CreateObject("VBScript.RegExp")
@@ -297,9 +297,18 @@ Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Wo
                 Set objRng = DBHelper.TrimRange(objRng)
             End If
             If Not objRng Is Nothing Then
+                vTableData = objRng.Value
+            Else
+                ' 範囲でなければ式として評価し、2次元配列が返ればデータ源とする（例：VStack）
+                On Error Resume Next
+                vTableData = objSheet.Evaluate(strRef)
+                On Error GoTo 0
+                If Not IsArray(vTableData) Then vTableData = Empty
+            End If
+            If IsArray(vTableData) Then
                 strTempName = DBHelper.MakeTempTableName(strRef)
                 If Not objTempTableRanges.Exists(strTempName) Then
-                    Call objTempTableRanges.Add(strTempName, Array(objRng, strRef))
+                    Call objTempTableRanges.Add(strTempName, Array(vTableData, strRef))
                 End If
                 ReplaceTempTableRef = Replace(ReplaceTempTableRef, objMatch.Value, """" & strTempName & """")
             End If

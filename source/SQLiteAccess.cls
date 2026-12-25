@@ -276,23 +276,20 @@ End Function
 '*****************************************************************************
 Public Sub CreateTempTables(ByRef objTempTableRanges As Object, ByVal strSQL As String, ByVal blnSelectOnly As Boolean)
     Dim objTempKey As Variant
-    Dim objTempRange As Range
     Dim vItem As Variant
     For Each objTempKey In objTempTableRanges.Keys
         vItem = objTempTableRanges(objTempKey)
-        Set objTempRange = vItem(0)
-        Call CreateTempTable(CStr(objTempKey), objTempRange, strSQL, blnSelectOnly)
+        Call CreateTempTable(CStr(objTempKey), vItem(0), strSQL, blnSelectOnly)
     Next
 End Sub
 
 '*****************************************************************************
-'[概要] 範囲のデータをTEMPテーブルに投入する
+'[概要] データをTEMPテーブルに投入する
 '       blnSelectOnlyがTrueならSQLに列名が出現する列だけを対象とする（該当なしの場合は全列）
-'[引数] テーブル名、投入元の範囲（1行目を列名、2行目以降をデータとする）、SQL（列名の出現判定に使用）、True:SQLに出現する列のみ、False:全列
+'[引数] テーブル名、投入元のデータ(2次元配列。1行目を列名、2行目以降をデータとする)、SQL（列名の出現判定に使用）、True:SQLに出現する列のみ、False:全列
 '[戻値] なし
 '*****************************************************************************
-Private Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, ByVal strSourceSQL As String, ByVal blnSelectOnly As Boolean)
-    Dim vData As Variant
+Private Sub CreateTempTable(ByVal strName As String, ByRef vTableData As Variant, ByVal strSourceSQL As String, ByVal blnSelectOnly As Boolean)
     Dim strTypes() As String
     Dim lngSrcCols() As Long
     Dim lngSelCount As Long
@@ -303,30 +300,32 @@ Private Sub CreateTempTable(ByVal strName As String, ByRef objRange As Range, By
     Dim pErr As LongPtr
     Dim stmt As LongPtr
     Dim lngRow As Long, lngCol As Long
+    Dim lngRowCount As Long, lngColCount As Long
 
 On Error GoTo ErrHandle
-    vData = objRange.Value
+    lngRowCount = UBound(vTableData, 1)
+    lngColCount = UBound(vTableData, 2)
 
-    If blnSelectOnly Then lngSelCount = DBHelper.FindSourceCols(vData, objRange.Columns.Count, strSourceSQL, lngSrcCols)
+    If blnSelectOnly Then lngSelCount = DBHelper.FindSourceCols(vTableData, lngColCount, strSourceSQL, lngSrcCols)
     If lngSelCount = 0 Then
-        ReDim lngSrcCols(1 To objRange.Columns.Count)
-        For lngCol = 1 To objRange.Columns.Count
+        ReDim lngSrcCols(1 To lngColCount)
+        For lngCol = 1 To lngColCount
             lngSrcCols(lngCol) = lngCol
         Next
-        lngSelCount = objRange.Columns.Count
+        lngSelCount = lngColCount
     End If
 
     ' 対象列数分の型配列を確保
     ReDim strTypes(1 To lngSelCount)
     For lngCol = 1 To lngSelCount
-        strTypes(lngCol) = InferColumnType(vData, lngSrcCols(lngCol), Application.Min(objRange.Rows.Count, TYPE_INFER_ROWS))
+        strTypes(lngCol) = InferColumnType(vTableData, lngSrcCols(lngCol), Application.Min(lngRowCount, TYPE_INFER_ROWS))
 
         ' 例："col1" INTEGER, "col2" TEXT, ...
         If strCols <> "" Then
             strCols = strCols & ", "
             strPlaceholders = strPlaceholders & ","
         End If
-        strCols = strCols & """" & CStr(vData(1, lngSrcCols(lngCol))) & """ " & strTypes(lngCol)
+        strCols = strCols & """" & CStr(vTableData(1, lngSrcCols(lngCol))) & """ " & strTypes(lngCol)
         strPlaceholders = strPlaceholders & "?"
     Next
 
@@ -347,9 +346,9 @@ On Error GoTo ErrHandle
     If sqlite3_prepare_v2(FDB, StrPtr(StringToUTF8(strSQL)), -1, stmt, 0) <> SQLITE_OK Then
         Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
     End If
-    For lngRow = 2 To objRange.Rows.Count
+    For lngRow = 2 To lngRowCount
         For lngCol = 1 To lngSelCount
-            If BindValue(stmt, lngCol, vData(lngRow, lngSrcCols(lngCol)), strTypes(lngCol)) <> SQLITE_OK Then Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
+            If BindValue(stmt, lngCol, vTableData(lngRow, lngSrcCols(lngCol)), strTypes(lngCol)) <> SQLITE_OK Then Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
         Next
         If sqlite3_step(stmt) <> SQLITE_DONE Then Call Err.Raise(513, , UTF8ToString(sqlite3_errmsg(FDB)))
         Call sqlite3_reset(stmt)
@@ -363,9 +362,9 @@ End Sub
 
 '*****************************************************************************
 '[概要] SQL内の{{範囲}}を、範囲のデータから作成したテンポラリテーブル名（ダブルクオート付き）に置換する
-'       テンポラリテーブルは作成せず、テーブル名をKeyとして（範囲, 参照文字列）の配列をDictionaryに格納する（同じ名前は1回だけ格納する）
-'[引数] 置換前のSQL、参照を評価する基準のシート、テーブル名と（範囲, 参照文字列）のDictionary（出力）
-'[戻値] 置換後のSQL（不正な範囲の{{...}}は残す）
+'       テンポラリテーブルは作成せず、テーブル名をKeyとして（データ配列, 参照文字列）の配列をDictionaryに格納する（同じ名前は1回だけ格納する）
+'[引数] 置換前のSQL、参照を評価する基準のシート、テーブル名と（データ配列, 参照文字列）のDictionary（出力）
+'[戻値] 置換後のSQL（解決できない{{...}}は残す）
 '*****************************************************************************
 Public Function ReplaceTempTableRef(ByVal strSQL As String, ByRef objSheet As Worksheet, ByRef objTempTableRanges As Object) As String
     ReplaceTempTableRef = DBHelper.ReplaceTempTableRef(strSQL, objSheet, objTempTableRanges)

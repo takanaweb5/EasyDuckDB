@@ -57,8 +57,10 @@ On Error GoTo ErrHandle
     Dim objSheet As Worksheet
     '第1引数がセルの場合はその文字列を、文字列の場合はそのままSQLとして使い、共通で参照置換を実施する
     If TypeOf vSQL Is Range Then
-        Set objSheet = vSQL.Worksheet
-        strSQL = GetRangeText(vSQL)
+        Dim objRange As Range
+        Set objRange = vSQL
+        Set objSheet = objRange.Worksheet
+        strSQL = GetRangeText(objRange)
     Else
         Set objSheet = Application.Caller.Worksheet
         strSQL = CStr(vSQL)
