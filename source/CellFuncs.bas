@@ -43,10 +43,10 @@ End Function
 
 '*****************************************************************************
 '[概要] SQLの結果を2次元配列で取得する
-'[引数] SQLの入力されたセルまたはSQL文字列、blnHeader:Trueで結果の先頭行に見出しを含める、Dummy():再計算のトリガーにしたいセルがあれば設定する
+'[引数] SQLの入力されたセルまたはSQL文字列、Args():先頭が数値またはBooleanなら見出し指定(Trueで先頭行に見出し、省略時True)、それ以外は再計算トリガーのセル
 '[戻値] 実行結果(2次元配列)※セル関数でスピルで取り出す
 '*****************************************************************************
-Public Function SQLQuery(ByVal vSQL As Variant, ByVal blnHeader As Boolean, ParamArray Dummy()) As Variant
+Public Function SQLQuery(ByVal vSQL As Variant, ParamArray Args()) As Variant
 Attribute SQLQuery.VB_Description = "SQLの実行結果をスピルで返します"
 Attribute SQLQuery.VB_ProcData.VB_Invoke_Func = " \n20"
 On Error GoTo ErrHandle
@@ -67,6 +67,19 @@ On Error GoTo ErrHandle
     End If
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSheet, objTempTableRanges)
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, DecideSelectOnly(objTempTableRanges, strSQL, False))
+
+    '第2引数がBooleanなら見出し指定、セル参照等は再計算トリガーとして扱う
+    Dim blnHeader As Boolean
+    blnHeader = True
+
+    If UBound(Args) >= LBound(Args) Then
+        ' ParamArrayが設定されている場合、最初の引数がBooleanかどうか判定
+        If Not TypeOf Args(0) Is Range Then
+            If VarType(Args(0)) = vbBoolean Or IsNumeric(Args(0)) Then
+                blnHeader = CBool(Args(0))
+            End If
+        End If
+    End If
 
     'SELECT文の実行結果の2次元配列を取得（0件の場合は#N/Aがそのまま返る）
     clsDBAccess.HasHeader = blnHeader
