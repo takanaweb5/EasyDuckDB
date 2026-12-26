@@ -13,7 +13,7 @@ Option Explicit
 '[戻値] 連結後の文字列
 '*****************************************************************************
 Public Function ValueJoin(ByVal Wrapper As String, ByVal Delimiter As String, ParamArray Ranges())
-Attribute ValueJoin.VB_Description = "以下の例のようにセルの値を区切り文字で連結します\n　　'AAA','BBB','CCC'　　や　　[AAA],[BBB],[CCC]\nSQLのIN演算子の条件の羅列などに利用すると便利です"
+Attribute ValueJoin.VB_Description = "以下の例のようにセルの値を区切り文字で連結します\n　　'AAA','BBB','CCC'　　や　　[AAA],[BBB],[CCC]\nSQLのIN演算子の条件の羅列などに利用すると便利です\n第1引数：値を囲む文字を指定します "" ' ""　や　""[]"" など\n第2引数：区切り文字を指定します "",""　など\n※第3引数以降は連結したいセル範囲を必要なだけ指定できます"
 Attribute ValueJoin.VB_ProcData.VB_Invoke_Func = " \n20"
     Dim i       As Long
     Dim objCell As Range
@@ -46,8 +46,8 @@ End Function
 '[引数] SQLの入力されたセルまたはSQL文字列、Args():先頭が数値またはBooleanなら見出し指定(Trueで先頭行に見出し、省略時True)、それ以外は再計算トリガーのセル
 '[戻値] 実行結果(2次元配列)※セル関数でスピルで取り出す
 '*****************************************************************************
-Public Function SQLQuery(ByVal vSQL As Variant, ParamArray Args()) As Variant
-Attribute SQLQuery.VB_Description = "SQLの実行結果をスピルで返します"
+Public Function SQLQuery(ByVal SQL As Variant, ParamArray Args()) As Variant
+Attribute SQLQuery.VB_Description = "SQLの実行結果をスピルで返します\n第1引数：SQLの入力されたセルまたはSQL文字列を指定します\n第2引数：TRUE/FALSEなら結果に見出しを含めるかどうかを指定(省略時は見出しあり)、セル参照なら再計算のトリガーにしたいセル範囲を指定します\n※第3引数以降も再計算のトリガーにしたいセル範囲を必要なだけ指定できます"
 Attribute SQLQuery.VB_ProcData.VB_Invoke_Func = " \n20"
 On Error GoTo ErrHandle
     'SQLを取得し、構文チェックを実施する
@@ -56,14 +56,14 @@ On Error GoTo ErrHandle
     Dim strSQL As String
     Dim objSheet As Worksheet
     '第1引数がセルの場合はその文字列を、文字列の場合はそのままSQLとして使い、共通で参照置換を実施する
-    If TypeOf vSQL Is Range Then
+    If TypeOf SQL Is Range Then
         Dim objRange As Range
-        Set objRange = vSQL
+        Set objRange = SQL
         Set objSheet = objRange.Worksheet
         strSQL = GetRangeText(objRange)
     Else
         Set objSheet = Application.Caller.Worksheet
-        strSQL = CStr(vSQL)
+        strSQL = CStr(SQL)
     End If
     strSQL = ReplaceCellReference(strSQL, objSheet)
     clsDBAccess.SQL = clsDBAccess.ReplaceTempTableRef(strSQL, objSheet, objTempTableRanges)
@@ -98,7 +98,7 @@ End Function
 '[戻値] セルの参照値を置換したSQL
 '*****************************************************************************
 Public Function ReplaceCellRef(ByRef objSQLCell As Range) As String
-Attribute ReplaceCellRef.VB_Description = "セル参照の反映とコメント削除を実行した後の、データベースに渡すSQLを表示します"
+Attribute ReplaceCellRef.VB_Description = "セル参照を反映した後の、データベースに渡すSQLを表示します"
 Attribute ReplaceCellRef.VB_ProcData.VB_Invoke_Func = " \n20"
     ReplaceCellRef = ReplaceCellReference(GetRangeText(objSQLCell), objSQLCell.Worksheet)
 End Function
