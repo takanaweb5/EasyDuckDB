@@ -62,15 +62,14 @@ End Function
 '[–ß’l] •ÏŠ·Œã‚Ì•¶Žš—ñ
 '*****************************************************************************
 Private Function ToUpperAscii(ByVal strSource As String) As String
-    Dim i As Long, code As Long, strRet As String
+    Dim i As Long, code As Long
     For i = 1 To Len(strSource)
-        code = AscW(Mid(strSource, i, 1))
+        code = AscW(Mid$(strSource, i, 1))
         If AscW("a") <= code And code <= AscW("z") Then
-            code = code - AscW("a") + AscW("A")
+            Mid$(strSource, i, 1) = ChrW$(code - AscW("a") + AscW("A"))
         End If
-        strRet = strRet & ChrW(code)
     Next
-    ToUpperAscii = strRet
+    ToUpperAscii = strSource
 End Function
 
 '*****************************************************************************
