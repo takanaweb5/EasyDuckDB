@@ -6,10 +6,10 @@ Public Const REGKEY = "EasySQL"
 
 '*****************************************************************************
 '[概要] 選択されたセルを元にSELECT文のひな形を作成する
-'[引数] なし
+'[引数] 押下されたリボンボタンオブジェクト
 '[戻値] なし
 '*****************************************************************************
-Private Sub MakeSQL()
+Private Sub MakeSQL(ByRef control As IRibbonControl)
     Dim objSelection As Range
     Dim objArea   As Range
     Dim strSQL    As String
@@ -81,24 +81,15 @@ Private Sub SetClipbordText(ByVal strText As String)
 End Sub
 
 '*****************************************************************************
-'[概要] SQLを実行する
-'[引数] 1:Select文用,2:更新系用
-'[戻値] なし
-'*****************************************************************************
-Private Sub ExecuteSQL1()
-    Call ExecuteSQL(True)
-End Sub
-Private Sub ExecuteSQL2()
-    Call ExecuteSQL(False)
-End Sub
-
-'*****************************************************************************
 '[概要] SQL文を実行する
-'[引数] True:Select文、False:更新系SQL
+'[引数] 押下されたリボンボタンオブジェクト
 '[戻値] なし
 '*****************************************************************************
-Private Sub ExecuteSQL(ByVal IsSelect As Boolean)
+Private Sub ExecuteSQL(ByRef control As IRibbonControl)
 On Error GoTo ErrHandle
+    Dim blnIsSelect As Boolean
+    blnIsSelect = (control.Id = "btnSelect") 'XMLのIDで判定
+
     If Selection Is Nothing Then
         Exit Sub
     End If
@@ -112,7 +103,7 @@ On Error GoTo ErrHandle
         Exit Sub
     End If
     
-    If IsSelect Then
+    If blnIsSelect Then
         'セルを選択させる
         Dim objTopLeftCell As Range
         Set objTopLeftCell = SelectCell("結果を表示するセルを選択してください", Selection)
@@ -171,7 +162,7 @@ On Error GoTo ErrHandle
     Call clsDBAccess.CreateTempTables(objTempTableRanges, strSQL, blnSelectOnly)
     clsDBAccess.SQL = strReplaced
 
-    If IsSelect Then
+    If blnIsSelect Then
         lngRecCount = clsDBAccess.ExecuteToRange(objTopLeftCell)
         strTitle = "レコード件数は "
     Else
@@ -301,10 +292,10 @@ End Function
 
 '*****************************************************************************
 '[概要] 設定画面を表示する
-'[引数] なし
+'[引数] 押下されたリボンボタンオブジェクト
 '[戻値] なし
 '*****************************************************************************
-Private Sub SetOption()
+Private Sub SetOption(ByRef control As IRibbonControl)
     'フォームを表示
     Call frmOption.Show
 End Sub

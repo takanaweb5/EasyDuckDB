@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+<ribbon>
+<tabs>
+<tab id="UserTab1" label="EasySQL">
+<group id="UserTab1_group1" label=" ">
+<button id="btnSelect"  visible="true" size="large" label="SELECT実行"    imageMso="AccessFormDatasheet" onAction="SQLMain.ExecuteSQL"
+        supertip="SELECT文を実行して結果をセルに表示します" />
+<button id="btnExec"    visible="true" size="large" label="SQL実行"       imageMso="OrgChartDataImport"  onAction="SQLMain.ExecuteSQL"
+        supertip="更新系のSQLを実行します" />
+<button id="btnMakeSQL" visible="true" size="large" label="ひな型SQL作成" imageMso="AdpViewSqlPane"      onAction="SQLMain.MakeSQL"
+        supertip="選択されたセル範囲を対象にSELECT文のひな型を作成し、クリップボードにコピーします" />
+<button id="btnOption"  visible="true" size="large" label="設定"          imageMso="AddInManager"        onAction="SQLMain.SetOption"
+        supertip="設定画面を開きます" />
+</group>
+</tab>
+</tabs>
+</ribbon>
+</customUI>
