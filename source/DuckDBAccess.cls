@@ -96,6 +96,17 @@ Private Type DuckDBStringLong
     ptr As LongPtr
 End Type
 
+' 1列分のデータの一括コピー先（列の型に対応する配列だけを使用する）
+Private Type VectorBuffer
+    byt() As Byte
+    i16() As Integer
+    i32() As Long
+    i64() As LongLong
+    flt() As Single
+    dbl() As Double
+    str() As DuckDBStringShort
+End Type
+
 '*****************************************************************************
 '[概要] コンストラクタ
 '[引数] なし
@@ -236,6 +247,7 @@ Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
     Dim cIdx As Long, rBase As Long, rowInChunk As Long, x As Long, y As Long
     Dim chunk As LongPtr, chunkSize As Long, vec As LongPtr, lType As LongPtr, typeId As Long
     Dim dataPtr As LongPtr, valPtr As LongPtr
+    Dim buf As VectorBuffer
     Dim vData() As Variant
 
     If strSQL = "" Then strSQL = FSQL
@@ -286,18 +298,19 @@ Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
             typeId = duckdb_get_type_id(lType)
             dataPtr = duckdb_vector_get_data(vec)
             valPtr = duckdb_vector_get_validity(vec)
+            Call LoadVector(buf, dataPtr, typeId, chunkSize)
             
             For rowInChunk = 0 To chunkSize - 1
                 y = rBase + rowInChunk
                 If valPtr = 0 Then
                     ' バリデーションポインタがNULLなら、すべて有効
-                    vData(y, x) = ReadVectorValue(dataPtr, typeId, rowInChunk)
+                    vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk)
                 Else
                     ' バリデーションポインタがある場合、NULLチェック
                     If duckdb_validity_row_is_valid(valPtr, rowInChunk) = 0 Then
                         vData(y, x) = IIf(FQueryMode, CVErr(xlErrNull), Empty)
                     Else
-                        vData(y, x) = ReadVectorValue(dataPtr, typeId, rowInChunk)
+                        vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk)
                     End If
                 End If
             Next
@@ -490,61 +503,88 @@ Private Function AppendValue(ByVal app As LongPtr, ByVal v As Variant, ByVal str
 End Function
 
 '*****************************************************************************
-'[概要] ベクタのデータ領域から指定行の値を読み取る
-'[引数] データ領域ポインタ、型ID、行番号(0始まり)
+'[概要] ベクタのデータ領域を型に応じた配列へ一括コピーする
+'       （CopyMemoryは環境により1回の呼び出しが非常に遅いため、1列につき1回にまとめる）
+'[引数] コピー先、データ領域ポインタ、型ID、行数
+'[戻値] なし
+'*****************************************************************************
+Private Sub LoadVector(ByRef buf As VectorBuffer, ByVal dataPtr As LongPtr, ByVal typeId As Long, ByVal lngCount As Long)
+    If lngCount <= 0 Then Exit Sub
+    Select Case typeId
+        Case DuckDBTypeTinyInt, DuckDBTypeBoolean
+            ReDim buf.byt(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.byt(0)), ByVal dataPtr, lngCount)
+        Case DuckDBTypeSmallInt
+            ReDim buf.i16(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.i16(0)), ByVal dataPtr, lngCount * 2)
+        Case DuckDBTypeInteger, DuckDBTypeDate
+            ReDim buf.i32(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.i32(0)), ByVal dataPtr, lngCount * 4)
+        Case DuckDBTypeBigInt, DuckDBTypeTime, DuckDBTypeTimestamp
+            ReDim buf.i64(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * 8)
+        Case DuckDBTypeHugeInt
+            '1行につき下位64bit、上位64bitの順に2要素
+            ReDim buf.i64(0 To lngCount * 2 - 1)
+            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * 16)
+        Case DuckDBTypeFloat
+            ReDim buf.flt(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.flt(0)), ByVal dataPtr, lngCount * 4)
+        Case DuckDBTypeDouble
+            ReDim buf.dbl(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.dbl(0)), ByVal dataPtr, lngCount * 8)
+        Case DuckDBTypeVarchar
+            ReDim buf.str(0 To lngCount - 1)
+            Call CopyMemory(ByVal VarPtr(buf.str(0)), ByVal dataPtr, lngCount * 16)
+    End Select
+End Sub
+
+'*****************************************************************************
+'[概要] 一括コピー済みの配列から指定行の値を読み取る
+'[引数] LoadVectorでコピーした配列、型ID、行番号(0始まり)
 '[戻値] 読み取った値
 '*****************************************************************************
-Private Function ReadVectorValue(ByVal dataPtr As LongPtr, ByVal typeId As Long, ByVal idx As Long) As Variant
-    Dim i32 As Long, i64 As LongLong, i64Hi As LongLong, dbl As Double, flt As Single, bln As Boolean
-    Dim i16 As Integer, byt As Byte
+Private Function ReadVectorValue(ByRef buf As VectorBuffer, ByVal typeId As Long, ByVal idx As Long) As Variant
+    Dim i64 As LongLong, i64Hi As LongLong, byt As Byte
     Select Case typeId
         Case DuckDBTypeTinyInt
             'int8を読み取る(VBAのByteは符号なしなので128以上は-256で符号付きに補正)
-            Call CopyMemory(byt, ByVal (dataPtr + idx * 1), 1)
+            byt = buf.byt(idx)
             ReadVectorValue = CLng(IIf(byt > 127, byt - 256, byt))
         Case DuckDBTypeSmallInt
             'int16はVBAのInteger(符号付き2バイト)にそのままコピーできる
-            Call CopyMemory(i16, ByVal (dataPtr + idx * 2), 2)
-            ReadVectorValue = CLng(i16)
+            ReadVectorValue = CLng(buf.i16(idx))
         Case DuckDBTypeInteger
-            Call CopyMemory(i32, ByVal (dataPtr + idx * 4), 4)
-            ReadVectorValue = i32
+            ReadVectorValue = buf.i32(idx)
         Case DuckDBTypeBigInt
-            Call CopyMemory(i64, ByVal (dataPtr + idx * 8), 8)
-            ReadVectorValue = i64
+            ReadVectorValue = buf.i64(idx)
         Case DuckDBTypeHugeInt
             '128bit整数: 下位64bitの符号と上位64bitが一致する（BIGINTに収まる）場合だけ値を返す
-            Call CopyMemory(i64, ByVal (dataPtr + idx * 16), 8)
-            Call CopyMemory(i64Hi, ByVal (dataPtr + idx * 16 + 8), 8)
+            i64 = buf.i64(idx * 2)
+            i64Hi = buf.i64(idx * 2 + 1)
             If (i64 < 0 And i64Hi <> -1) Or (i64 >= 0 And i64Hi <> 0) Then
                 ReadVectorValue = CVErr(xlErrNum)
             Else
                 ReadVectorValue = i64
             End If
         Case DuckDBTypeDouble
-            Call CopyMemory(dbl, ByVal (dataPtr + idx * 8), 8)
-            ReadVectorValue = dbl
+            ReadVectorValue = buf.dbl(idx)
         Case DuckDBTypeFloat
-            Call CopyMemory(flt, ByVal (dataPtr + idx * 4), 4)
-            ReadVectorValue = flt
+            ReadVectorValue = buf.flt(idx)
         Case DuckDBTypeBoolean
-            Call CopyMemory(bln, ByVal (dataPtr + idx * 1), 1)
-            ReadVectorValue = bln
+            ReadVectorValue = (buf.byt(idx) <> 0)
         Case DuckDBTypeDate
             '1970-01-01からの日数(int32)を日付に変換
-            Call CopyMemory(i32, ByVal (dataPtr + idx * 4), 4)
-            ReadVectorValue = DateSerial(1970, 1, 1) + i32
+            ReadVectorValue = DateSerial(1970, 1, 1) + buf.i32(idx)
         Case DuckDBTypeTime
             '00:00:00からのマイクロ秒(int64)を時刻に変換
-            Call CopyMemory(i64, ByVal (dataPtr + idx * 8), 8)
-            ReadVectorValue = CDate(i64 / 86400000000#)
+            ReadVectorValue = CDate(buf.i64(idx) / 86400000000#)
         Case DuckDBTypeTimestamp
             '1970-01-01 00:00:00(UTC)からのマイクロ秒(int64)を日時に変換
-            Call CopyMemory(i64, ByVal (dataPtr + idx * 8), 8)
-            ReadVectorValue = #1/1/1970# + i64 / 86400000000#
+            ReadVectorValue = #1/1/1970# + buf.i64(idx) / 86400000000#
         Case DuckDBTypeVarchar
             '数値・日付に見える文字列がセル書き込み時に自動変換されないよう先頭に'を付ける
-            ReadVectorValue = ReadDuckString(dataPtr + idx * 16)
+            ReadVectorValue = ReadDuckString(buf.str(idx))
             If ReadVectorValue <> "" And Not FQueryMode Then
                 ReadVectorValue = "'" & ReadVectorValue
             End If
@@ -557,32 +597,16 @@ End Function
 
 '*****************************************************************************
 '[概要] duckdb_string_t構造体から文字列を取得する
-'[引数] duckdb_string_t構造体へのポインタ
+'[引数] duckdb_string_t構造体
 '[戻値] 取得した文字列
 '*****************************************************************************
-Private Function ReadDuckString(ByVal strStructPtr As LongPtr) As String
-    Dim s As DuckDBStringShort '16バイト全体のビューとしても使う
-    Call CopyMemory(s, ByVal strStructPtr, LenB(s))
+Private Function ReadDuckString(ByRef s As DuckDBStringShort) As String
     If s.strLen <= 0 Then Exit Function
     If s.strLen <= 12 Then
-        ReadDuckString = BytesUTF8ToString(VarPtr(s.inlined(0)), s.strLen)
+        ReadDuckString = UTF8ToString(VarPtr(s.inlined(0)), s.strLen)
     Else
         Dim sl As DuckDBStringLong
         LSet sl = s '共用体ビューの切り替え(16バイトをそのまま転送)
-        ReadDuckString = BytesUTF8ToString(sl.ptr, s.strLen)
+        ReadDuckString = UTF8ToString(sl.ptr, s.strLen)
     End If
-End Function
-
-'*****************************************************************************
-'[概要] メモリ上のUTF-8バイト列を文字列に変換する
-'[引数] バイト列ポインタ、バイト数
-'[戻値] 変換後文字列
-'*****************************************************************************
-Private Function BytesUTF8ToString(ByVal ptr As LongPtr, ByVal byteLen As Long) As String
-    If ptr = 0 Or byteLen <= 0 Then Exit Function
-    'null終端のバッファにコピーしてUTF8ToStringで変換する
-    Dim buf() As Byte
-    ReDim buf(0 To byteLen) As Byte
-    Call CopyMemory(buf(0), ByVal ptr, byteLen)
-    BytesUTF8ToString = UTF8ToString(VarPtr(buf(0)))
 End Function

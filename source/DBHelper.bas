@@ -10,21 +10,32 @@ Private Const TEMP_WARN_CELLS As Double = 500000
 
 '*****************************************************************************
 '[概要] UTF-8文字列へのポインタをVB文字列に変換する
-'[引数] null終端UTF-8文字列へのポインタ
+'       lngBytesを省略した場合はnull終端までを変換する
+'[引数] UTF-8文字列へのポインタ、バイト数(省略時はnull終端まで)
 '[戻値] 変換後の文字列
 '*****************************************************************************
-Public Function UTF8ToString(ByVal pUtf8 As LongPtr) As String
+Public Function UTF8ToString(ByVal pUtf8 As LongPtr, Optional ByVal lngBytes As Long = -1) As String
 On Error GoTo ErrHandle
-    Dim size As Long
-    size = MultiByteToWideChar(CP_UTF8, 0, pUtf8, -1, 0, 0)
-    'sizeはnull終端文字を含むため、長さ0の文字列の時は1が返る
-    If size <= 1 Then Exit Function
+    If pUtf8 = 0 Then Exit Function
 
+    Dim size As Long
     Dim result As String
-    '必要な長さを確保する(null終端を除く)
-    result = String(size - 1, vbNullChar)
-    If MultiByteToWideChar(CP_UTF8, 0, pUtf8, -1, StrPtr(result), size) <> 0 Then
-        UTF8ToString = result
+
+    If lngBytes < 0 Then
+        'null終端までを変換
+        size = MultiByteToWideChar(CP_UTF8, 0, pUtf8, -1, 0, 0)
+        'sizeはnull終端文字を含むため、長さ0の文字列の時は1が返る
+        If size <= 1 Then Exit Function
+        '必要な長さを確保する(null終端を除く)
+        result = String(size - 1, vbNullChar)
+        If MultiByteToWideChar(CP_UTF8, 0, pUtf8, -1, StrPtr(result), size) <> 0 Then
+            UTF8ToString = result
+        End If
+    Else
+        If lngBytes = 0 Then Exit Function
+        'UTF-16の文字数はUTF-8のバイト数を超えないため、バイト数分を確保して1回で変換する
+        result = String(lngBytes, vbNullChar)
+        UTF8ToString = Left$(result, MultiByteToWideChar(CP_UTF8, 0, pUtf8, lngBytes, StrPtr(result), lngBytes))
     End If
 
     Exit Function
