@@ -513,29 +513,29 @@ Private Sub LoadVector(ByRef buf As VectorBuffer, ByVal dataPtr As LongPtr, ByVa
     Select Case typeId
         Case DuckDBTypeTinyInt, DuckDBTypeBoolean
             ReDim buf.byt(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.byt(0)), ByVal dataPtr, lngCount)
+            Call CopyMemory(ByVal VarPtr(buf.byt(0)), ByVal dataPtr, lngCount * LenB(buf.byt(0)))
         Case DuckDBTypeSmallInt
             ReDim buf.i16(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.i16(0)), ByVal dataPtr, lngCount * 2)
+            Call CopyMemory(ByVal VarPtr(buf.i16(0)), ByVal dataPtr, lngCount * LenB(buf.i16(0)))
         Case DuckDBTypeInteger, DuckDBTypeDate
             ReDim buf.i32(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.i32(0)), ByVal dataPtr, lngCount * 4)
+            Call CopyMemory(ByVal VarPtr(buf.i32(0)), ByVal dataPtr, lngCount * LenB(buf.i32(0)))
         Case DuckDBTypeBigInt, DuckDBTypeTime, DuckDBTypeTimestamp
             ReDim buf.i64(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * 8)
+            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * LenB(buf.i64(0)))
         Case DuckDBTypeHugeInt
             '1行につき下位64bit、上位64bitの順に2要素
             ReDim buf.i64(0 To lngCount * 2 - 1)
-            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * 16)
+            Call CopyMemory(ByVal VarPtr(buf.i64(0)), ByVal dataPtr, lngCount * 2 * LenB(buf.i64(0)))
         Case DuckDBTypeFloat
             ReDim buf.flt(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.flt(0)), ByVal dataPtr, lngCount * 4)
+            Call CopyMemory(ByVal VarPtr(buf.flt(0)), ByVal dataPtr, lngCount * LenB(buf.flt(0)))
         Case DuckDBTypeDouble
             ReDim buf.dbl(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.dbl(0)), ByVal dataPtr, lngCount * 8)
+            Call CopyMemory(ByVal VarPtr(buf.dbl(0)), ByVal dataPtr, lngCount * LenB(buf.dbl(0)))
         Case DuckDBTypeVarchar
             ReDim buf.str(0 To lngCount - 1)
-            Call CopyMemory(ByVal VarPtr(buf.str(0)), ByVal dataPtr, lngCount * 16)
+            Call CopyMemory(ByVal VarPtr(buf.str(0)), ByVal dataPtr, lngCount * LenB(buf.str(0)))
     End Select
 End Sub
 
@@ -591,7 +591,8 @@ Private Function ReadVectorValue(ByRef buf As VectorBuffer, ByVal typeId As Long
         Case DuckDBTypeSqlNull
             ReadVectorValue = IIf(FQueryMode, CVErr(xlErrNull), Empty)
         Case Else
-            ReadVectorValue = Empty
+            '未対応の型（DECIMAL・UUID・ネスト型等）は空白ではなく#VALUE!として返す
+            ReadVectorValue = CVErr(xlErrValue)
     End Select
 End Function
 
