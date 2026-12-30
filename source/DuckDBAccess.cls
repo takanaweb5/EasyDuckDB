@@ -23,6 +23,7 @@ Private Const DuckDBTypeDate As Long = 13
 Private Const DuckDBTypeTime As Long = 14
 Private Const DuckDBTypeHugeInt As Long = 16
 Private Const DuckDBTypeVarchar As Long = 17
+Private Const DuckDBTypeDecimal As Long = 19
 Private Const DuckDBTypeSqlNull As Long = 36
 
 Private Declare PtrSafe Function LoadLibrary Lib "kernel32" Alias "LoadLibraryA" (ByVal lpLibFileName As String) As LongPtr
@@ -55,6 +56,8 @@ Private Declare PtrSafe Function duckdb_data_chunk_get_vector Lib "duckdb.dll" (
 Private Declare PtrSafe Function duckdb_vector_get_column_type Lib "duckdb.dll" (ByVal vector As LongPtr) As LongPtr
 Private Declare PtrSafe Function duckdb_get_type_id Lib "duckdb.dll" (ByVal logical_type As LongPtr) As Long
 Private Declare PtrSafe Sub duckdb_destroy_logical_type Lib "duckdb.dll" (ByRef type_ptr As LongPtr)
+Private Declare PtrSafe Function duckdb_decimal_scale Lib "duckdb.dll" (ByVal type_ptr As LongPtr) As Byte
+Private Declare PtrSafe Function duckdb_decimal_internal_type Lib "duckdb.dll" (ByVal type_ptr As LongPtr) As Long
 Private Declare PtrSafe Function duckdb_vector_get_data Lib "duckdb.dll" (ByVal vector As LongPtr) As LongPtr
 Private Declare PtrSafe Function duckdb_vector_get_validity Lib "duckdb.dll" (ByVal vector As LongPtr) As LongPtr
 Private Declare PtrSafe Function duckdb_validity_row_is_valid Lib "duckdb.dll" (ByVal validity As LongPtr, ByVal Row As LongLong) As Byte
@@ -247,6 +250,7 @@ Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
     Dim cIdx As Long, rBase As Long, rowInChunk As Long, x As Long, y As Long
     Dim chunk As LongPtr, chunkSize As Long, vec As LongPtr, lType As LongPtr, typeId As Long
     Dim dataPtr As LongPtr, valPtr As LongPtr
+    Dim lngScale As Long, lngDecType As Long, loadTypeId As Long
     Dim buf As VectorBuffer
     Dim vData() As Variant
 
@@ -298,19 +302,28 @@ Public Function ExecuteToArray(Optional ByVal strSQL As String = "") As Variant
             typeId = duckdb_get_type_id(lType)
             dataPtr = duckdb_vector_get_data(vec)
             valPtr = duckdb_vector_get_validity(vec)
-            Call LoadVector(buf, dataPtr, typeId, chunkSize)
+            ' DECIMALは内部整数型とスケールを取得し、コピーは内部型で行う
+            lngScale = 0
+            lngDecType = 0
+            loadTypeId = typeId
+            If typeId = DuckDBTypeDecimal Then
+                lngScale = duckdb_decimal_scale(lType)
+                lngDecType = duckdb_decimal_internal_type(lType)
+                loadTypeId = lngDecType
+            End If
+            Call LoadVector(buf, dataPtr, loadTypeId, chunkSize)
             
             For rowInChunk = 0 To chunkSize - 1
                 y = rBase + rowInChunk
                 If valPtr = 0 Then
                     ' バリデーションポインタがNULLなら、すべて有効
-                    vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk)
+                    vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk, lngScale, lngDecType)
                 Else
                     ' バリデーションポインタがある場合、NULLチェック
                     If duckdb_validity_row_is_valid(valPtr, rowInChunk) = 0 Then
                         vData(y, x) = IIf(FQueryMode, CVErr(xlErrNull), Empty)
                     Else
-                        vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk)
+                        vData(y, x) = ReadVectorValue(buf, typeId, rowInChunk, lngScale, lngDecType)
                     End If
                 End If
             Next
@@ -368,10 +381,12 @@ End Sub
 
 '*****************************************************************************
 '[概要] 一括コピー済みの配列から指定行の値を読み取る
-'[引数] LoadVectorでコピーした配列、型ID、行番号(0始まり)
+'[引数] LoadVectorでコピーした配列、型ID、行番号(0始まり)、DECIMALのスケール、DECIMALの内部型
 '[戻値] 読み取った値
 '*****************************************************************************
-Private Function ReadVectorValue(ByRef buf As VectorBuffer, ByVal typeId As Long, ByVal idx As Long) As Variant
+Private Function ReadVectorValue(ByRef buf As VectorBuffer, ByVal typeId As Long, ByVal idx As Long, _
+                                 Optional ByVal lngScale As Long = 0, Optional ByVal lngDecType As Long = 0) As Variant
+    On Error GoTo ConvError
     Dim i64 As LongLong, i64Hi As LongLong, byt As Byte
     Select Case typeId
         Case DuckDBTypeTinyInt
@@ -415,12 +430,32 @@ Private Function ReadVectorValue(ByRef buf As VectorBuffer, ByVal typeId As Long
             If ReadVectorValue <> "" And Not FQueryMode Then
                 ReadVectorValue = "'" & ReadVectorValue
             End If
+        Case DuckDBTypeDecimal
+            '固定小数点: 内部整数(型はlngDecType)を10^lngScaleで割ってDouble化
+            Select Case lngDecType
+                Case DuckDBTypeSmallInt
+                    ReadVectorValue = buf.i16(idx) / 10 ^ lngScale
+                Case DuckDBTypeInteger
+                    ReadVectorValue = buf.i32(idx) / 10 ^ lngScale
+                Case DuckDBTypeBigInt
+                    ReadVectorValue = buf.i64(idx) / 10 ^ lngScale
+                Case DuckDBTypeHugeInt
+                    'int128をDouble近似: 下位が負なら上位に+1して借り上げ（符号付きのまま正確に合成できる）
+                    i64 = buf.i64(idx * 2)
+                    i64Hi = buf.i64(idx * 2 + 1)
+                    If i64 < 0 Then i64Hi = i64Hi + 1
+                    ReadVectorValue = (i64Hi * 18446744073709551616# + i64) / 10 ^ lngScale
+            End Select
         Case DuckDBTypeSqlNull
             ReadVectorValue = IIf(FQueryMode, CVErr(xlErrNull), Empty)
         Case Else
             '未対応の型（DECIMAL・UUID・ネスト型等）は空白ではなく#VALUE!として返す
             ReadVectorValue = CVErr(xlErrValue)
     End Select
+    Exit Function
+ConvError:
+    '変換時の例外（日時範囲外のオーバーフロー等）は中断せず#VALUE!として返す
+    ReadVectorValue = CVErr(xlErrValue)
 End Function
 
 '*****************************************************************************
