@@ -13,14 +13,12 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
-
 Option Explicit
 Private Declare PtrSafe Function LoadCursor Lib "user32" Alias "LoadCursorA" (ByVal hInstance As LongPtr, ByVal lpCursorName As LongPtr) As LongPtr
 Private Declare PtrSafe Function SetCursor Lib "user32" (ByVal hCursor As LongPtr) As LongPtr
 
 Private Const IDC_HAND As Long = 32649           ' システムの手カーソルID
 Private Const URL_COLOR_HOVER As Long = &H800080 ' ホバー時の文字色（紫）
-
 Private mlblURLColor As Long                     ' ラベルの元の文字色
 
 '*****************************************************************************
@@ -66,13 +64,12 @@ Private Sub cmdCancel_Click()
     Call Unload(Me)
 End Sub
 
-
 '*****************************************************************************
 '[イベント]　lblURL_Click
 '[ 概  要 ]　URLラベルクリック時
 '*****************************************************************************
 Private Sub lblURL_Click()
-    Call ThisWorkbook.FollowHyperlink(lblURL.Caption)
+    Call ThisWorkbook.FollowHyperlink("https://github.com/takanaweb5/EasyDuckDB/blob/master/README.SQLite.md")
 End Sub
 
 '*****************************************************************************
