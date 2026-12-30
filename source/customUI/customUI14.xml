@@ -5,11 +5,11 @@
 <tab id="UserTab1" label="EasySQL">
 <group id="UserTab1_group1" label=" ">
 <button id="btnSelect"  visible="true" size="large" label="SELECT実行"    imageMso="AccessFormDatasheet" onAction="SQLMain.ExecuteSQL"
-        supertip="SELECT文を実行して結果をセルに表示します" />
+        supertip="SQLの入力されたセルを選択して実行してください" />
 <button id="btnExec"    visible="true" size="large" label="SQL実行"       imageMso="OrgChartDataImport"  onAction="SQLMain.ExecuteSQL"
-        supertip="更新系のSQLを実行します" />
+        supertip="更新系のSQLが入力されたセルを選択して実行してください" />
 <button id="btnMakeSQL" visible="true" size="large" label="ひな型SQL作成" imageMso="AdpViewSqlPane"      onAction="SQLMain.MakeSQL"
-        supertip="選択されたセル範囲を対象にSELECT文のひな型を作成し、クリップボードにコピーします" />
+        supertip="対象データのセル範囲を選択して実行してください。&#13;&#10;選択範囲を対象とするSELECT文のひな型をクリップボードにコピーします" />
 <button id="btnOption"  visible="true" size="large" label="設定"          imageMso="AddInManager"        onAction="SQLMain.SetOption"
         supertip="設定画面を開きます" />
 </group>
