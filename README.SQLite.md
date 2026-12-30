@@ -116,7 +116,18 @@ SQLの中に `{A1}` や `{Sheet1!A1}` のように `{}` で囲んでセルアド
 
 ![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/2f1a78db-37a0-4995-80f0-5097877f4131.png)
 
-### 3. {MYPATH}について
+### 3. ファイル名などの置き換え
+
+SQLiteのファイル名などをセルに記述しておき、`{}` でSQLに差し込めます。
+SQLを書き換えずに、セルの値を変えるだけで接続先のファイルを切り替えられます。
+
+```sql
+ATTACH '{B1}' AS db;
+SELECT * FROM db.test;
+```
+※B1 に ファイル名（sample.sqlite など）が入力されている例
+
+### 4. {MYPATH}について
 
 `{MYPATH}` と記述された箇所は、作業中のExcelファイルが存在するフォルダのフルパスに置換されます。
 SQLiteファイルをExcelと同じフォルダに指定したい場合などにご利用ください。
@@ -126,7 +137,7 @@ ATTACH '{MYPATH}\sample.sqlite' AS db;
 ```
 
 
-### 4. 見出し列の選択
+### 5. 見出し列の選択
 
 下記の例のように見出し列のセル範囲（複数列のセル範囲）を指定した場合は、見出しの羅列（カンマ区切り）としてSQLに展開します（※空白セルは無視します）。
 
@@ -236,3 +247,6 @@ https://qiita.com/takahasinaoki/items/7b3918f781a74ae6394f
 より高機能なDuckDB版「EasyDuckDB」もあります。
 
 https://github.com/takanaweb5/EasyDuckDB
+
+
+※VBAプロジェクトには便宜上パスワードをかけていますが、コードを参照する際のパスワードは「3」です。

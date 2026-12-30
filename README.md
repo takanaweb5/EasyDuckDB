@@ -120,14 +120,27 @@ SQLの中に `{A1}` や `{Sheet1!A1}` のように `{}` で囲んでセルアド
 
 ![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/2f1a78db-37a0-4995-80f0-5097877f4131.png)
 
-### 3. {MYPATH}について
+### 3. ユーザIDなどの置き換え
+
+ユーザID・パスワードなどをセルに記述しておき、`{}` でSQLに差し込めます。
+接続情報をSQL文中に直接書かなくて済むため、管理や環境ごとの切り替えが容易です。
+
+```sql
+INSTALL mysql;
+LOAD mysql;
+ATTACH 'host=localhost user={B1} password={B2} database=MYSQL_DB port=3306' AS db (TYPE mysql);
+```
+
+※B1・B2 に ユーザID・パスワードが入力されている例
+
+### 4. {MYPATH}について
 
 `{MYPATH}` と記述された箇所は、作業中のExcelファイルが存在するフォルダのフルパスに置換されます。
 CSVの出力先をExcelと同じフォルダに指定したい場合などにご利用ください。
 
 ![image.png](https://qiita-image-store.s3.ap-northeast-1.amazonaws.com/0/411106/bd918192-cc31-4ab9-adf1-41f85a86a6bc.png)
 
-### 4. 見出し列の選択
+### 5. 見出し列の選択
 
 下記の例のように見出し列のセル範囲（複数列のセル範囲）を指定した場合は、見出しの羅列（カンマ区切り）としてSQLに展開します（※空白セルは無視します）。
 
@@ -243,6 +256,10 @@ CSV・Parquetファイルの読み書き、SQLite・MySQL・PostgreSQLとの連�
 昔作成した以下のツール（EasySQL）をベースに、DuckDB用に大幅改良しました。
 
 https://qiita.com/takahasinaoki/items/7b3918f781a74ae6394f
+
+
+
+※VBAプロジェクトには便宜上パスワードをかけていますが、コードを参照する際のパスワードは「3」です。
 
 ---
 
