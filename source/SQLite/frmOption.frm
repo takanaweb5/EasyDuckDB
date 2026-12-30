@@ -1,10 +1,10 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmOption 
    Caption         =   "オプション"
-   ClientHeight    =   2808
+   ClientHeight    =   3732
    ClientLeft      =   48
    ClientTop       =   336
-   ClientWidth     =   4980
+   ClientWidth     =   5064
    OleObjectBlob   =   "frmOption.frx":0000
    StartUpPosition =   1  'オーナー フォームの中央
 End
@@ -13,13 +13,23 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
+
 Option Explicit
+Private Declare PtrSafe Function LoadCursor Lib "user32" Alias "LoadCursorA" (ByVal hInstance As LongPtr, ByVal lpCursorName As LongPtr) As LongPtr
+Private Declare PtrSafe Function SetCursor Lib "user32" (ByVal hCursor As LongPtr) As LongPtr
+
+Private Const IDC_HAND As Long = 32649           ' システムの手カーソルID
+Private Const URL_COLOR_HOVER As Long = &H800080 ' ホバー時の文字色（紫）
+
+Private mlblURLColor As Long                     ' ラベルの元の文字色
 
 '*****************************************************************************
 '[イベント]　UserForm_Initialize
 '[ 概  要 ]　フォームロード時
 '*****************************************************************************
 Private Sub UserForm_Initialize()
+    mlblURLColor = lblURL.ForeColor
+
     If GetSetting(REGKEY, "KEY", "TempCol", True) Then
         optTempCol1.Value = True
     Else
@@ -56,3 +66,28 @@ Private Sub cmdCancel_Click()
     Call Unload(Me)
 End Sub
 
+
+'*****************************************************************************
+'[イベント]　lblURL_Click
+'[ 概  要 ]　URLラベルクリック時
+'*****************************************************************************
+Private Sub lblURL_Click()
+    Call ThisWorkbook.FollowHyperlink(lblURL.Caption)
+End Sub
+
+'*****************************************************************************
+'[イベント]　lblURL_MouseMove
+'[ 概  要 ]　URLラベルにマウスが乗った時
+'*****************************************************************************
+Private Sub lblURL_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
+    lblURL.ForeColor = URL_COLOR_HOVER
+    Call SetCursor(LoadCursor(0, IDC_HAND))
+End Sub
+
+'*****************************************************************************
+'[イベント]　UserForm_MouseMove
+'[ 概  要 ]　URLラベルからマウスが離れた時
+'*****************************************************************************
+Private Sub UserForm_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
+    lblURL.ForeColor = mlblURLColor
+End Sub

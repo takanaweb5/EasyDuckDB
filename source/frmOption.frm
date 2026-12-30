@@ -1,10 +1,10 @@
 VERSION 5.00
 Begin {C62A69F0-16DC-11CE-9E98-00AA00574A4F} frmOption 
    Caption         =   "オプション"
-   ClientHeight    =   4812
+   ClientHeight    =   5700
    ClientLeft      =   48
    ClientTop       =   336
-   ClientWidth     =   4980
+   ClientWidth     =   5064
    OleObjectBlob   =   "frmOption.frx":0000
    StartUpPosition =   1  'オーナー フォームの中央
 End
@@ -13,8 +13,6 @@ Attribute VB_GlobalNameSpace = False
 Attribute VB_Creatable = False
 Attribute VB_PredeclaredId = True
 Attribute VB_Exposed = False
-
-
 Option Explicit
 
 Private Declare PtrSafe Function LoadCursor Lib "user32" Alias "LoadCursorA" (ByVal hInstance As LongPtr, ByVal lpCursorName As LongPtr) As LongPtr
@@ -102,8 +100,25 @@ End Sub
 '[イベント]　lblURL_MouseMove
 '[ 概  要 ]　URLラベルにマウスが乗った時
 '*****************************************************************************
-Private Sub lblURL_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Private Sub lblURL_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
     lblURL.ForeColor = URL_COLOR_HOVER
+    Call SetCursor(LoadCursor(0, IDC_HAND))
+End Sub
+
+'*****************************************************************************
+'[イベント]　lblSample_Click
+'[ 概  要 ]　サンプルラベルクリック時
+'*****************************************************************************
+Private Sub lblSample_Click()
+    Call ThisWorkbook.FollowHyperlink("https://github.com/takanaweb5/EasyDuckDB/blob/master/sample/SAMPLE.md")
+End Sub
+
+'*****************************************************************************
+'[イベント]　lblSample_MouseMove
+'[ 概  要 ]　サンプルラベルにマウスが乗った時
+'*****************************************************************************
+Private Sub lblSample_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
+    lblSample.ForeColor = URL_COLOR_HOVER
     Call SetCursor(LoadCursor(0, IDC_HAND))
 End Sub
 
@@ -111,7 +126,8 @@ End Sub
 '[イベント]　UserForm_MouseMove
 '[ 概  要 ]　URLラベルからマウスが離れた時
 '*****************************************************************************
-Private Sub UserForm_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal X As Single, ByVal Y As Single)
+Private Sub UserForm_MouseMove(ByVal Button As Integer, ByVal Shift As Integer, ByVal x As Single, ByVal y As Single)
     lblURL.ForeColor = mlblURLColor
+    lblSample.ForeColor = mlblURLColor
 End Sub
 
