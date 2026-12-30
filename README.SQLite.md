@@ -27,13 +27,13 @@ SQLiteのエンジンである `winsqlite3.dll` はWindows10以降のOSに標準
 
 以下のリンクからサンプルのExcelファイルをダウンロードすれば、いろいろお試し出来ます。
 
-[EasySQLite.xlsm](https://github.com/takanaweb5/EasyDuckDB/raw/master/release/EasySQLite/EasySQLite.xlsm)
+[sample.xlsm](https://github.com/takanaweb5/EasyDuckDB/raw/refs/heads/master/sample/SQLite/sample.xlsm)
 
 <FONT COLOR="RED">注意：Windows版のExcel（VBAが使用できる環境）で動作します。</FONT>
 
 上記は以下のページのファイルのリンクになります。
 
-https://github.com/takanaweb5/EasyDuckDB/tree/master/release/EasySQLite
+https://github.com/takanaweb5/EasyDuckDB/tree/master/sample/SQLite
 
 ---
 
@@ -87,7 +87,7 @@ FROM {{A1:F1000}}  -- SQLと同じシートの場合はシート名を省略可�
 FROM {{A:F}}       -- A:F列のデータ範囲を対象とするケース
 ```
 
-さらに、`{{}}` 内がセル範囲として解決できない場合は **Excelの数式として評価**され、2次元配列が返ればそれがデータ源になります（Microsoft 365 の動的配列関数が利用可能です）。スピル参照演算子 `#` と組み合わせると、行数が変わるデータも固定範囲を書かずに指定できます。
+さらに、`{{}}` 内がセル範囲として解決できない場合は **Excelの数式として評価**され、2次元配列が返ればそれがデータ源になります。スピル参照演算子 `#` と組み合わせると、行数が変わるデータも固定範囲を書かずに指定できます。
 
 ```sql
 FROM {{A1#}}                        -- A1を起点とするスピル範囲全体
@@ -95,9 +95,6 @@ FROM {{VSTACK(A1:E1, A2#)}}         -- 見出し行とスピル範囲を縦に�
 FROM {{VSTACK({"COL1","COL2","COL3"},A1#)}} -- COL1,COL2,COL3を見出しとして結合
 FROM {{VSTACK("COL" & SEQUENCE(1,3),A1#)}}  -- COL1,COL2... 列が大量でも自動生成
 ```
-
-※数式はSQLセルのあるシートを基準に評価されます（別シートは `Sheet2!G2#` のようにシート修飾してください）。
-※評価結果の1行目が見出し、2行目以降がデータとして扱われます（範囲指定と同じ規約）。
 
 ---
 
@@ -232,7 +229,7 @@ SQLの中に `{{Sheet1!A1:F1000}}` のように記述されたセル範囲は、
 
 # あとがき
 
-昔作成した以下のツール（EasySQL）をベースに、SQLite用に改良しました。
+昔作成した以下のツール（EasySQL）をベースに、SQLite用に大幅改良しました。
 
 https://qiita.com/takahasinaoki/items/7b3918f781a74ae6394f
 
