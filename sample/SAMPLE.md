@@ -57,6 +57,13 @@ FROM '{MYPATH}\sample.csv';
 -- {MYPATH} はブックがあるフォルダのパスに置き換わります
 ```
 
+```sql
+-- ネット上のファイルでもURLを指定すれば読み込めます
+-- 例：GitHubに公開されているデータセット
+SELECT *
+FROM 'https://raw.githubusercontent.com/plotly/datasets/master/iris.csv';
+```
+
 ## 複数のCSVをまとめて読み込む
 
 ワイルドカードでフォルダ内の複数CSVを一括で読み込めます（`*`＝任意の文字列、`?`＝任意の1文字、`**`＝サブフォルダ再帰）。
