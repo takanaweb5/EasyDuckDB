@@ -1,10 +1,16 @@
+[DuckDB版](README.md) | SQLite版
+
 # はじめに
 
 Windowsにはデフォルトで、SQLite用のDLL「winsqlite3.dll」がインストールされていることを最近知りました。
 そこで、Excel上で手軽にSQLを実行出来るツールを作成しました。
 外部のソフトをインストールできない職場環境でも、Excelのマクロさえ使えればモダンなSQLでデータ分析が可能です。
 
-もっと機能的な分析ツールが欲しい方には、DuckDBをExcelから利用できる「[EasyDuckDB](https://github.com/takanaweb5/EasyDuckDB)」をお試しください。
+> 📥 **ツール本体のダウンロード**
+> [EasySQLite_v1_0.zip](https://github.com/takanaweb5/EasyDuckDB/releases/tag/EasySQLite-v1.0)
+
+
+もっと機能的な分析ツールが欲しい方には、DuckDBをExcelから利用できる「[EasyDuckDB](https://github.com/takanaweb5/EasyDuckDB/blob/master/README.md)」をお試しください。
 
 ---
 
@@ -246,7 +252,7 @@ https://qiita.com/takahasinaoki/items/7b3918f781a74ae6394f
 
 より高機能なDuckDB版「EasyDuckDB」もあります。
 
-https://github.com/takanaweb5/EasyDuckDB
+[DuckDB版](README.md)
 
 
 ※VBAプロジェクトには便宜上パスワードをかけていますが、コードを参照する際のパスワードは「3」です。

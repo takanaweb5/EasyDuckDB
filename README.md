@@ -1,3 +1,6 @@
+
+DuckDB版 | [SQLite版](README.SQLite.md)
+
 # はじめに
 
 Excelのデータや外部ファイル（CSV/Parquetなど）に対して、**DuckDBの超高速かつモダンなSQLをセル上から直接実行できるツール「EasyDuckDB」** を作成しました。
@@ -5,7 +8,7 @@ Excelのデータや外部ファイル（CSV/Parquetなど）に対して、**Du
 「Excel上で手軽にSQLを実行したい」「VBAやPower Queryでは重い大量データをサクッと分析したい」という方におすすめです。
 
 > 📥 **ツール本体のダウンロード**
-> [GitHub リポジトリ / ダウンロードリンクをここに記載]
+> [EasyDuckDB_v1_0.zip](https://github.com/takanaweb5/EasyDuckDB/releases/tag/EasyDuckDB-v1.0)
 
 ---
 
@@ -45,7 +48,7 @@ https://github.com/takanaweb5/EasyDuckDB/tree/master/sample
 
 ※duckdb.dll を準備せずに、まず使い勝手を試したい方には、一切のインストールが不要なSQLite版「EasySQLite」もあります。
 
-https://github.com/takanaweb5/EasyDuckDB/tree/master/release/EasySQLite
+[SQLite版](README.SQLite.md)
 
 ---
 
@@ -265,6 +268,5 @@ https://qiita.com/takahasinaoki/items/7b3918f781a74ae6394f
 
 # 最後に
 
-このツールを気に入って頂けましたら、**いいね** お願いします。
 人に薦めたいほど気に入って頂けましたら、ブログやX（旧Twitter）などで紹介して頂ければうれしいです。
 多くの人の反響が、開発の励みになります。
