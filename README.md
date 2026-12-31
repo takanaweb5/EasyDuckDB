@@ -10,6 +10,10 @@ Excelのデータや外部ファイル（CSV/Parquetなど）に対して、**Du
 > 📥 **ツール本体のダウンロード**
 > [EasyDuckDB_v1_0.zip](https://github.com/takanaweb5/EasyDuckDB/releases/tag/EasyDuckDB-v1.0)
 
+実行時にセキュリティのエラーが出る場合は、エクスプローラーからファイルのプロパティを開き、セキュリティの「許可する」にチェックを入れてください。
+
+<img src="https://qiita-user-contents.imgix.net/https%3A%2F%2Fqiita-image-store.s3.ap-northeast-1.amazonaws.com%2F0%2F411106%2F302c9acf-1120-4c24-84f9-d9ef3e7ccd75.png?ixlib=rb-4.1.1&auto=format&gif-q=60&q=75&w=1400&fit=max&s=ab0c55ecacf8224b7945cba2a0ef2a89" width="250">
+
 ---
 
 # 外観
@@ -20,7 +24,7 @@ Excelのデータや外部ファイル（CSV/Parquetなど）に対して、**Du
 
 # 動作環境・準備
 
-- **VBAの使えるExcel**（Windows環境）
+- **VBAの使えるExcel**（Windows環境・64bit版のみで動作確認済み）
 - **duckdb.dll**（DuckDB公式のC APIライブラリ）
 
 ※ DuckDB自体のインストール作業は不要です。ダウンロードしたDLLを用意するだけで動作します（基本的には本ツールと同じフォルダ、またはパスの通った場所に配置します）。
@@ -39,6 +43,10 @@ https://duckdb.org/docs/2.0/installation?platform=windows&environment=c
 
 [sample.xlsm](https://github.com/takanaweb5/EasyDuckDB/raw/master/sample/sample.xlsm)
 
+実行時にセキュリティのエラーが出る場合は、エクスプローラーからファイルのプロパティを開き、セキュリティの「許可する」にチェックを入れてください。
+
+<img src="https://qiita-user-contents.imgix.net/https%3A%2F%2Fqiita-image-store.s3.ap-northeast-1.amazonaws.com%2F0%2F411106%2F302c9acf-1120-4c24-84f9-d9ef3e7ccd75.png?ixlib=rb-4.1.1&auto=format&gif-q=60&q=75&w=1400&fit=max&s=ab0c55ecacf8224b7945cba2a0ef2a89" width="250">
+
 <FONT COLOR="RED">注意：Windows版のExcel（VBAが使用できる環境）で動作します。
 また、duckdb.dll をファイルと同じかパスの通ったフォルダに配置してください。</FONT>
 
@@ -49,6 +57,7 @@ https://github.com/takanaweb5/EasyDuckDB/tree/master/sample
 ※duckdb.dll を準備せずに、まず使い勝手を試したい方には、一切のインストールが不要なSQLite版「EasySQLite」もあります。
 
 [SQLite版](README.SQLite.md)
+
 
 ---
 
@@ -100,7 +109,8 @@ FROM {{A:F}}       -- A:F列のデータ範囲を対象とするケース
 FROM {{A1#}}                        -- A1を起点とするスピル範囲全体
 FROM {{VSTACK(A1:E1, A2#)}}         -- 見出し行とスピル範囲を縦に結合
 FROM {{VSTACK({"COL1","COL2","COL3"},A1#)}} -- COL1,COL2,COL3を見出しとして結合
-FROM {{VSTACK("COL" & SEQUENCE(1,3),A1#)}}  -- COL1,COL2... 列が大量でも自動生成
+FROM {{VSTACK("COL" & SEQUENCE(1,COLUMNS(A1#)),A1#)}} -- COL1,COL2... 列数分自動生成
+FROM {{Table1[#ALL]}}               -- テーブル範囲を対象とするケース
 ```
 
 ---

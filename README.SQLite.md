@@ -9,6 +9,9 @@ Windowsにはデフォルトで、SQLite用のDLL「winsqlite3.dll」がイン�
 > 📥 **ツール本体のダウンロード**
 > [EasySQLite_v1_0.zip](https://github.com/takanaweb5/EasyDuckDB/releases/tag/EasySQLite-v1.0)
 
+実行時にセキュリティのエラーが出る場合は、エクスプローラーからファイルのプロパティを開き、セキュリティの「許可する」にチェックを入れてください。
+
+<img src="https://qiita-user-contents.imgix.net/https%3A%2F%2Fqiita-image-store.s3.ap-northeast-1.amazonaws.com%2F0%2F411106%2F302c9acf-1120-4c24-84f9-d9ef3e7ccd75.png?ixlib=rb-4.1.1&auto=format&gif-q=60&q=75&w=1400&fit=max&s=ab0c55ecacf8224b7945cba2a0ef2a89" width="250">
 
 もっと機能的な分析ツールが欲しい方には、DuckDBをExcelから利用できる「[EasyDuckDB](https://github.com/takanaweb5/EasyDuckDB/blob/master/README.md)」をお試しください。
 
@@ -22,7 +25,7 @@ Windowsにはデフォルトで、SQLite用のDLL「winsqlite3.dll」がイン�
 
 # 動作環境・準備
 
-- **VBAの使えるExcel**（Windows環境）
+- **VBAの使えるExcel**（Windows環境・64bit版のみで動作確認済み）
 
 ※ **インストール作業は一切不要です。**
 SQLiteのエンジンである `winsqlite3.dll` はWindows10以降のOSに標準で搭載されているため、DLLのダウンロードも不要で、そのまま動作します。
@@ -35,11 +38,16 @@ SQLiteのエンジンである `winsqlite3.dll` はWindows10以降のOSに標準
 
 [sample.xlsm](https://github.com/takanaweb5/EasyDuckDB/raw/refs/heads/master/sample/SQLite/sample.xlsm)
 
+実行時にセキュリティのエラーが出る場合は、エクスプローラーからファイルのプロパティを開き、セキュリティの「許可する」にチェックを入れてください。
+
+<img src="https://qiita-user-contents.imgix.net/https%3A%2F%2Fqiita-image-store.s3.ap-northeast-1.amazonaws.com%2F0%2F411106%2F302c9acf-1120-4c24-84f9-d9ef3e7ccd75.png?ixlib=rb-4.1.1&auto=format&gif-q=60&q=75&w=1400&fit=max&s=ab0c55ecacf8224b7945cba2a0ef2a89" width="250">
+
 <FONT COLOR="RED">注意：Windows版のExcel（VBAが使用できる環境）で動作します。</FONT>
 
 上記は以下のページのファイルのリンクになります。
 
 https://github.com/takanaweb5/EasyDuckDB/tree/master/sample/SQLite
+
 
 ---
 
@@ -99,7 +107,8 @@ FROM {{A:F}}       -- A:F列のデータ範囲を対象とするケース
 FROM {{A1#}}                        -- A1を起点とするスピル範囲全体
 FROM {{VSTACK(A1:E1, A2#)}}         -- 見出し行とスピル範囲を縦に結合
 FROM {{VSTACK({"COL1","COL2","COL3"},A1#)}} -- COL1,COL2,COL3を見出しとして結合
-FROM {{VSTACK("COL" & SEQUENCE(1,3),A1#)}}  -- COL1,COL2... 列が大量でも自動生成
+FROM {{VSTACK("COL" & SEQUENCE(1,COLUMNS(A1#)),A1#)}} -- COL1,COL2... 列数分自動生成
+FROM {{Table1[#ALL]}}               -- テーブル範囲を対象とするケース
 ```
 
 ---
