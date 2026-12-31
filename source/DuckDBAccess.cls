@@ -125,6 +125,9 @@ Private Sub Class_Initialize()
         If strDll = "" Then
             FDll = LoadLibrary(ThisWorkbook.path & "\duckdb.dll")
         Else
+            If LCase(Right(strDll, 4)) <> ".dll" Then
+                strDll = strDll & IIf(Right(strDll, 1) = "\", "", "\") & "duckdb.dll"
+            End If
             FDll = LoadLibrary(strDll)
         End If
     End If
