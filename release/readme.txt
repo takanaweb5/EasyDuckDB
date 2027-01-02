@@ -6,6 +6,9 @@ EasyDuckDB　バージョン1.0（初版）
     ※最新版・別バージョンを使用したい場合は以下から入手できます
     https://duckdb.org/docs/2.0/installation?platform=windows&environment=c
 
+■ 動作環境
+  ・VBAの使えるExcel（Windows環境・64bit版のみ対応）
+
 ■ 使い方（いずれかを選択してご使用ください）
   ・EasyDuckDB.xlam ・・・ Excelのアドインに登録して使用
     ※登録方法：Excelの [ファイル]→[オプション]→[アドイン]→[設定]→[参照] で本ファイルを指定

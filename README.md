@@ -24,7 +24,7 @@ Excelのデータや外部ファイル（CSV/Parquetなど）に対して、**Du
 
 # 動作環境・準備
 
-- **VBAの使えるExcel**（Windows環境・64bit版のみで動作確認済み）
+- **VBAの使えるExcel**（Windows環境・64bit版のみ対応）
 - **duckdb.dll**（DuckDB公式のC APIライブラリ）
 
 ※ DuckDB自体のインストール作業は不要です。ダウンロードしたDLLを用意するだけで動作します（基本的には本ツールと同じフォルダ、またはパスの通った場所に配置します）。
